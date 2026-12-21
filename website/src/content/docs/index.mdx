@@ -1,0 +1,39 @@
+---
+title: Basil
+description: Проста мова програмування з відкритим кодом, написана на Python.
+template: splash
+hero:
+  tagline: Проста мова програмування для повернення до основ — без фреймворків і бібліотек, лише умови, цикли й функції.
+  image:
+    file: ../../assets/logo.svg
+  actions:
+    - text: Почати
+      link: start/install/
+      icon: right-arrow
+    - text: Синтаксис
+      link: guide/syntax/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+```basil
+ФУНКЦІЯ Привіт(Назва) -> ДРУК("Привіт, " + Назва + "!")
+
+Привіт("Світ")
+```
+
+<CardGrid>
+  <Card title="Мінімум конструкцій" icon="pencil">
+    Змінні, умови, цикли, функції та масиви. Усе, що потрібно, щоб навчитися програмувати.
+  </Card>
+  <Card title="Ключові слова українською" icon="document">
+    `ЗМІННА`, `ЯКЩО`, `ПОКИ`, `ФУНКЦІЯ` — код читається як звичайний текст.
+  </Card>
+  <Card title="Інтерпретатор на Python" icon="setting">
+    Запускайте з вихідного коду або зберіть один виконуваний файл через PyInstaller.
+  </Card>
+  <Card title="Відкритий код" icon="github">
+    Зроблено на основі навчального проєкту py-myopl-code. Допомога й pull request-и вітаються.
+  </Card>
+</CardGrid>

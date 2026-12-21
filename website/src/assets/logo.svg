@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<defs>
+<radialGradient id="bg" cx="30%" cy="20%" r="95%"><stop offset="0" stop-color="#F0583F"/><stop offset="1" stop-color="#A32433"/></radialGradient>
+<filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="26" stdDeviation="22" flood-color="#4A0A16" flood-opacity=".5"/></filter>
+<linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF6E0"/><stop offset="1" stop-color="#F6D9B4"/></linearGradient>
+</defs>
+<g transform="rotate(-10 512 512)"><path filter="url(#lift)" fill="url(#paper)" fill-rule="evenodd" d="M252 262L322 192H772V832H252Z M368 300H452Q470 300 480 316L590 480Q600 512 590 544L480 708Q470 724 452 724H368L496 512Z M560 690H660V724H560Z"/></g>
+</svg>

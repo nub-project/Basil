@@ -1,0 +1,39 @@
+---
+title: Basil
+description: A simple open source programming language written in Python.
+template: splash
+hero:
+  tagline: A simple language for going back to basics — no frameworks, no libraries, only conditions, loops and functions.
+  image:
+    file: ../../../assets/logo.svg
+  actions:
+    - text: Get started
+      link: start/install/
+      icon: right-arrow
+    - text: Syntax
+      link: guide/syntax/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+```basil
+ФУНКЦІЯ Привіт(Назва) -> ДРУК("Привіт, " + Назва + "!")
+
+Привіт("Світ")
+```
+
+<CardGrid>
+  <Card title="Few constructs" icon="pencil">
+    Variables, conditions, loops, functions and arrays. Everything you need to learn programming.
+  </Card>
+  <Card title="Ukrainian keywords" icon="document">
+    `ЗМІННА`, `ЯКЩО`, `ПОКИ`, `ФУНКЦІЯ`: the code reads like plain text.
+  </Card>
+  <Card title="Interpreter in Python" icon="setting">
+    Run it from source or build a single executable with PyInstaller.
+  </Card>
+  <Card title="Open source" icon="github">
+    Built on the educational project py-myopl-code. Issues and pull requests are welcome.
+  </Card>
+</CardGrid>
