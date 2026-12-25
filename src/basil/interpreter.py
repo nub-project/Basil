@@ -255,7 +255,8 @@ class Interpreter:
         if node.op_tok.type == TT_KEYWORD:
             result = Boolean(not value.is_true())
         elif isinstance(value, Number):
-            result = Number(-value.value if node.op_tok.type == TT_MINUS else +value.value)
+            sign = -1 if node.op_tok.type == TT_MINUS else 1
+            result = Number(sign * value.value)
         else:
             return res.failure(
                 RTError(node.pos_start, node.pos_end, "Невірний оператор", context)
