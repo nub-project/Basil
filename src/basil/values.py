@@ -243,21 +243,6 @@ class List(Value):
     def added_to(self, other):
         return List([*self.elements, other]).set_context(self.context), None
 
-    def dived_by(self, other):
-        if isinstance(other, Number):
-            try:
-                return self.elements[other.value], None
-            except (IndexError, TypeError):
-                return None, RTError(
-                    other.pos_start,
-                    other.pos_end,
-                    "Елемент за цим індексом не може бути знайдений у списку, "
-                    "оскільки індекс знаходиться за межами допустимих значень",
-                    self.context,
-                )
-        else:
-            return None, Value.illegal_operation(self, other)
-
     def is_true(self):
         return len(self.elements) > 0
 

@@ -195,6 +195,35 @@ class Interpreter:
         value = value.copy().set_pos(node.pos_start, node.pos_end).set_context(context)
         return res.success(value)
 
+    def visit_IndexNode(self, node, context):
+        res = RTResult()
+        target = res.register(self.visit(node.target_node, context))
+        if res.should_return():
+            return res
+
+        index = res.register(self.visit(node.index_node, context))
+        if res.should_return():
+            return res
+
+        items = _items(target)
+        culprit = node.index_node
+        if items is None:
+            culprit = node.target_node
+            details = "Індексувати можна лише список або рядок"
+        elif not (isinstance(index, Number) and isinstance(index.value, int)):
+            details = "Індекс має бути цілим числом"
+        elif not -len(items) <= index.value < len(items):
+            details = f"Індекс за межами: довжина дорівнює {len(items)}"
+        else:
+            value = _item(items[index.value])
+            return res.success(
+                value.set_context(context).set_pos(node.pos_start, node.pos_end)
+            )
+
+        return res.failure(
+            RTError(culprit.pos_start, culprit.pos_end, details, context)
+        )
+
     def visit_VarAssignNode(self, node, context):
         res = RTResult()
         var_name = node.var_name_tok.value
@@ -447,6 +476,19 @@ builtins = SymbolTable()
 builtins.set(PI, Number.math_PI)
 for name in FUNCTIONS:
     builtins.set(name, BuiltInFunction(name))
+
+
+def _items(value):
+    if isinstance(value, List):
+        return value.elements
+    if isinstance(value, String):
+        return value.value
+    return None
+
+
+def _item(item):
+    # The characters of a string become strings only when they are read.
+    return String(item) if isinstance(item, str) else item.copy()
 
 
 def _file_key(path):

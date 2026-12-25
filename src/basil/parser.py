@@ -37,6 +37,7 @@ from .nodes import (
     FuncDefNode,
     IfNode,
     ImportNode,
+    IndexNode,
     ListNode,
     NumberNode,
     ReassignNode,
@@ -233,10 +234,14 @@ class Parser:
     def call(self):
         node = self.atom()
 
-        while self.tok.type == TT_LPAREN:
-            self.advance()
-            arg_nodes, _ = self.comma_separated(self.expr, TT_RPAREN, ")")
-            node = CallNode(node, arg_nodes)
+        while self.tok.type in (TT_LPAREN, TT_LSQUARE):
+            if self.advance().type == TT_LPAREN:
+                arg_nodes, _ = self.comma_separated(self.expr, TT_RPAREN, ")")
+                node = CallNode(node, arg_nodes)
+            else:
+                index = self.expr()
+                end = self.expect(TT_RSQUARE, "']'")
+                node = IndexNode(node, index, end.pos_end)
 
         return node
 

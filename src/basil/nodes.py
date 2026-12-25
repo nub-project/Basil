@@ -44,6 +44,15 @@ class ListNode:
         self.pos_end = pos_end
 
 
+class IndexNode:
+    def __init__(self, target_node, index_node, pos_end):
+        self.target_node = target_node
+        self.index_node = index_node
+
+        self.pos_start = target_node.pos_start
+        self.pos_end = pos_end
+
+
 class VarAccessNode:
     def __init__(self, var_name_tok):
         self.var_name_tok = var_name_tok
