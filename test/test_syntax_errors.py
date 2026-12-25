@@ -1,0 +1,110 @@
+import unittest
+
+from src.basil.interpreter import parse
+
+
+class SyntaxErrorTestCase(unittest.TestCase):
+    def assert_error(self, source, line, column, details):
+        error = parse("<тест>", source)[1]
+        self.assertIsNotNone(error, source)
+        start = error.pos_start
+        self.assertEqual(
+            (error.details, start.ln + 1, start.col + 1), (details, line, column)
+        )
+
+    def assert_parses(self, *sources):
+        for source in sources:
+            with self.subTest(source=source):
+                error = parse("<тест>", source)[1]
+                self.assertIsNone(error, error and error.as_string())
+
+
+class RealErrorTest(SyntaxErrorTestCase):
+    def test_in_a_later_statement(self):
+        self.assert_error("1\n2 +\n3", 2, 4, "Очікується вираз, а не кінець рядка")
+
+    def test_in_the_middle_of_a_block(self):
+        source = "ПОКИ 1 ТОДІ\n    1\n    ДРУК(2\nКІНЕЦЬ"
+        self.assert_error(source, 3, 11, "Очікується ',' або ')', а не кінець рядка")
+
+    def test_after_return(self):
+        source = "ФУНКЦІЯ ф()\n    ПОВЕРНУТИ )\nКІНЕЦЬ"
+        self.assert_error(source, 2, 15, "Очікується вираз, а не ')'")
+
+    def test_common_mistakes(self):
+        cases = (
+            ("ЯКЩО 1 ДРУК(1)", 1, 8, "Очікується 'ТОДІ', а не 'ДРУК'"),
+            ("(1 + 2", 1, 7, "Очікується ')', а не кінець програми"),
+            ("[1, 2", 1, 6, "Очікується ',' або ']', а не кінець програми"),
+            ("ЗМІННА 5 = 1", 1, 8, "Очікується ім'я, а не '5'"),
+            ("ЗМІННА х 1", 1, 10, "Очікується '=', а не '1'"),
+            ("ДЛЯ і = 0 1 ТОДІ і", 1, 11, "Очікується 'ДО', а не '1'"),
+            ("ФУНКЦІЯ ф(а,) -> 1", 1, 13, "Очікується ім'я, а не ')'"),
+            ("ФУНКЦІЯ ф() 1", 1, 13, "Очікується '->' або новий рядок, а не '1'"),
+            ("1 2", 1, 3, "Очікується новий рядок або ';', а не '2'"),
+        )
+        for source, line, column, details in cases:
+            with self.subTest(source=source):
+                self.assert_error(source, line, column, details)
+
+
+class BlockTest(SyntaxErrorTestCase):
+    def test_unclosed_blocks_point_at_their_start(self):
+        for keyword, header in (
+            ("ЯКЩО", "ЯКЩО 1 ТОДІ"),
+            ("ДЛЯ", "ДЛЯ і = 0 ДО 1 ТОДІ"),
+            ("ПОКИ", "ПОКИ 1 ТОДІ"),
+            ("ФУНКЦІЯ", "ФУНКЦІЯ ф()"),
+        ):
+            for rest in ("", "\n", "\n    1\n", "; 1"):
+                with self.subTest(header=header, rest=rest):
+                    details = f"Блок '{keyword}' не закрито: очікується 'КІНЕЦЬ'"
+                    self.assert_error("1\n" + header + rest, 2, 1, details)
+
+    def test_unclosed_branches(self):
+        details = "Блок 'ЯКЩО' не закрито: очікується 'КІНЕЦЬ'"
+        for source in (
+            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ",
+            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\n",
+            "ЯКЩО 1 ТОДІ 1 ІНАКШЕ_ЯКЩО 2 ТОДІ\n 2\n",
+            "ЯКЩО 1 ТОДІ 1 ІНАКШЕ\n 2\n",
+        ):
+            with self.subTest(source=source):
+                self.assert_error(source, 1, 1, details)
+
+    def test_a_statement_instead_of_the_end(self):
+        source = "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\n3\nКІНЕЦЬ"
+        self.assert_error(source, 4, 1, "Очікується 'КІНЕЦЬ', а не '3'")
+
+    def test_else_inside_a_loop(self):
+        source = "ПОКИ 1 ТОДІ\n 1\nІНАКШЕ 2"
+        self.assert_error(source, 3, 1, "Очікується 'КІНЕЦЬ', а не 'ІНАКШЕ'")
+
+    def test_stray_words(self):
+        self.assert_error("1\nКІНЕЦЬ", 2, 1, "'КІНЕЦЬ' без відкритого блоку")
+        self.assert_error(
+            "ЯКЩО 1 ТОДІ 1\nІНАКШЕ 2", 2, 1, "'ІНАКШЕ' без відповідного 'ЯКЩО'"
+        )
+        self.assert_error(
+            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ 2\nКІНЕЦЬ",
+            4,
+            1,
+            "'КІНЕЦЬ' без відкритого блоку",
+        )
+
+    def test_valid_forms(self):
+        self.assert_parses(
+            "",
+            "ЯКЩО 1 ТОДІ 1",
+            "ЯКЩО 1 ТОДІ 1 ІНАКШЕ_ЯКЩО 2 ТОДІ 2 ІНАКШЕ 3\n4",
+            "ЯКЩО 1 ТОДІ; 1; КІНЕЦЬ",
+            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ 2\n3",
+            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\nКІНЕЦЬ",
+            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\nІНАКШЕ\n 3\nКІНЕЦЬ",
+            "ДЛЯ і = 0 ДО 2 ТОДІ і",
+            "ПОКИ 0 ТОДІ\nКІНЕЦЬ",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

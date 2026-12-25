@@ -6,7 +6,6 @@ from .lexer import (
     TT_COMMENT,
     TT_DIV,
     TT_EE,
-    TT_EOF,
     TT_GT,
     TT_GTE,
     TT_KEYWORD,
@@ -15,12 +14,10 @@ from .lexer import (
     TT_MINUS,
     TT_MUL,
     TT_NE,
-    TT_NEWLINE,
     TT_PLUS,
     TT_POW,
     Lexer,
 )
-from .nodes import ListNode
 from .parser import Parser
 from .values import (
     BaseFunction,
@@ -426,8 +423,4 @@ def parse(fn, text):
         return None, error
 
     tokens = [token for token in tokens if token.type != TT_COMMENT]
-    if all(token.type in (TT_NEWLINE, TT_EOF) for token in tokens):
-        return ListNode([], tokens[0].pos_start, tokens[-1].pos_end), None
-
-    ast = Parser(tokens).parse()
-    return ast.node, ast.error
+    return Parser(tokens).parse()

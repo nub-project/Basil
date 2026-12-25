@@ -58,6 +58,10 @@ class InvalidSyntaxError(Error):
         super().__init__(pos_start, pos_end, "Невірний синтаксис", details)
 
 
+class UnclosedBlockError(InvalidSyntaxError):
+    """The source ended inside a block, so more lines may still complete it."""
+
+
 class RTError(Error):
     def __init__(self, pos_start, pos_end, details, context):
         super().__init__(pos_start, pos_end, "Помилка під час виконання", details)
