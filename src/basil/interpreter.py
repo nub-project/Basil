@@ -370,6 +370,7 @@ class Interpreter:
             .set_context(context)
             .set_pos(node.pos_start, node.pos_end)
         )
+        func_value.scope = context.symbol_table
 
         if node.var_name_tok:
             context.symbol_table.set(func_name, func_value)
@@ -383,7 +384,11 @@ class Interpreter:
         value_to_call = res.register(self.visit(node.node_to_call, context))
         if res.should_return():
             return res
-        value_to_call = value_to_call.copy().set_pos(node.pos_start, node.pos_end)
+        value_to_call = (
+            value_to_call.copy()
+            .set_pos(node.pos_start, node.pos_end)
+            .set_context(context)
+        )
 
         for arg_node in node.arg_nodes:
             args.append(res.register(self.visit(arg_node, context)))

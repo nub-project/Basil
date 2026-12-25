@@ -274,13 +274,15 @@ class BaseFunction(Value):
         self.name = name or "<анонімний>"
         # Every read of a variable copies the value; the copies share this.
         self.identity = object()
+        # The variables of the place of declaration; a built-in needs none.
+        self.scope = None
 
     def __eq__(self, other):
         return isinstance(other, BaseFunction) and self.identity is other.identity
 
     def generate_new_context(self):
         new_context = Context(self.name, self.context, self.pos_start)
-        new_context.symbol_table = SymbolTable(new_context.parent.symbol_table)
+        new_context.symbol_table = SymbolTable(self.scope)
         return new_context
 
     def check_args(self, arg_names, args):
