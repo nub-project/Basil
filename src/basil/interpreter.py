@@ -21,7 +21,9 @@ from .lexer import (
 )
 from .parser import Parser
 from .values import (
+    NOTHING,
     BaseFunction,
+    Boolean,
     Context,
     List,
     Number,
@@ -54,17 +56,9 @@ class Function(BaseFunction):
         ret_value = (
             (value if self.should_auto_return else None)
             or res.func_return_value
-            or Number.null
+            or NOTHING
         )
         return res.success(ret_value)
-
-    def copy(self):
-        copy = Function(
-            self.name, self.body_node, self.arg_names, self.should_auto_return
-        )
-        copy.set_context(self.context)
-        copy.set_pos(self.pos_start, self.pos_end)
-        return copy
 
     def __repr__(self):
         return f"<функція {self.name}>"
@@ -115,9 +109,9 @@ class Interpreter:
 
     def visit_ConstantNode(self, node, context):
         constants = {
-            "ПРАВДА": Number.true,
-            "НЕПРАВДА": Number.false,
-            "НІЧОГО": Number.null,
+            "ПРАВДА": Boolean(True),
+            "НЕПРАВДА": Boolean(False),
+            "НІЧОГО": NOTHING,
         }
         value = constants[node.tok.value].copy()
         return RTResult().success(
@@ -130,7 +124,7 @@ class Interpreter:
         path = os.path.join(os.path.dirname(fn), node.path_tok.value)
         key = _file_key(path)
         if key in self.imported:
-            return res.success(Number.null)
+            return res.success(NOTHING)
 
         try:
             source = read_source(path)
@@ -160,7 +154,7 @@ class Interpreter:
         res.register(self.visit(program, module))
         if res.error:
             return res
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_ListNode(self, node, context):
         res = RTResult()
@@ -208,6 +202,13 @@ class Interpreter:
         left = res.register(self.visit(node.left_node, context))
         if res.should_return():
             return res
+
+        if node.op_tok.type == TT_KEYWORD:
+            # АБО is settled by a true left operand, ТА by a false one.
+            if left.is_true() == (node.op_tok.value == "АБО"):
+                return res.success(left)
+            return self.visit(node.right_node, context)
+
         right = res.register(self.visit(node.right_node, context))
         if res.should_return():
             return res
@@ -236,10 +237,6 @@ class Interpreter:
             result, error = left.get_comparison_lte(right)
         elif node.op_tok.type == TT_GTE:
             result, error = left.get_comparison_gte(right)
-        elif node.op_tok.matches(TT_KEYWORD, "ТА"):
-            result, error = left.anded_by(right)
-        elif node.op_tok.matches(TT_KEYWORD, "АБО"):
-            result, error = left.ored_by(right)
 
         if error:
             return res.failure(error)
@@ -248,21 +245,21 @@ class Interpreter:
 
     def visit_UnaryOpNode(self, node, context):
         res = RTResult()
-        number = res.register(self.visit(node.node, context))
+        value = res.register(self.visit(node.node, context))
         if res.should_return():
             return res
 
-        error = None
-
-        if node.op_tok.type == TT_MINUS:
-            number, error = number.multed_by(Number(-1))
-        elif node.op_tok.matches(TT_KEYWORD, "НЕ"):
-            number, error = number.notted()
-
-        if error:
-            return res.failure(error)
+        if node.op_tok.type == TT_KEYWORD:
+            result = Boolean(not value.is_true())
+        elif isinstance(value, Number):
+            result = Number(-value.value if node.op_tok.type == TT_MINUS else +value.value)
         else:
-            return res.success(number.set_pos(node.pos_start, node.pos_end))
+            return res.failure(
+                RTError(node.pos_start, node.pos_end, "Невірний оператор", context)
+            )
+
+        result.set_context(context).set_pos(node.pos_start, node.pos_end)
+        return res.success(result)
 
     def visit_IfNode(self, node, context):
         res = RTResult()
@@ -278,14 +275,14 @@ class Interpreter:
         if node.else_body:
             return self.run_body(node.else_body, context)
 
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def run_body(self, body, context):
         res = RTResult()
         res.register(self.visit(body, context))
         if res.should_return():
             return res
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_ForNode(self, node, context):
         res = RTResult()
@@ -332,7 +329,7 @@ class Interpreter:
             if res.loop_should_break:
                 break
 
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_WhileNode(self, node, context):
         res = RTResult()
@@ -356,7 +353,7 @@ class Interpreter:
             if res.loop_should_break:
                 break
 
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_FuncDefNode(self, node, context):
         res = RTResult()
@@ -407,7 +404,7 @@ class Interpreter:
             if res.should_return():
                 return res
         else:
-            value = Number.null
+            value = NOTHING
 
         return res.success_return(value)
 

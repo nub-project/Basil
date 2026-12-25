@@ -1,7 +1,15 @@
 import random
 
 from .errors import RTError
-from .values import BaseFunction, List, Nothing, Number, RTResult, String
+from .values import (
+    NOTHING,
+    BaseFunction,
+    Boolean,
+    List,
+    Number,
+    RTResult,
+    String,
+)
 from .words import FUNCTIONS
 
 
@@ -21,18 +29,12 @@ class BuiltInFunction(BaseFunction):
             return res
         return res.success(return_value)
 
-    def copy(self):
-        copy = BuiltInFunction(self.name)
-        copy.set_context(self.context)
-        copy.set_pos(self.pos_start, self.pos_end)
-        return copy
-
     def __repr__(self):
         return f"<вбудована функція {self.name}>"
 
     def execute_print(self, exec_ctx):
         print(str(exec_ctx.symbol_table.get("value")))
-        return RTResult().success(Number.null)
+        return RTResult().success(NOTHING)
 
     execute_print.arg_names = ["value"]
 
@@ -48,26 +50,26 @@ class BuiltInFunction(BaseFunction):
     execute_input.arg_names = []
 
     def execute_is_number(self, exec_ctx):
-        is_number = isinstance(exec_ctx.symbol_table.get("value"), Number)
-        return RTResult().success(Number.true if is_number else Number.false)
+        value = exec_ctx.symbol_table.get("value")
+        return RTResult().success(Boolean(isinstance(value, Number)))
 
     execute_is_number.arg_names = ["value"]
 
     def execute_is_string(self, exec_ctx):
-        is_number = isinstance(exec_ctx.symbol_table.get("value"), String)
-        return RTResult().success(Number.true if is_number else Number.false)
+        value = exec_ctx.symbol_table.get("value")
+        return RTResult().success(Boolean(isinstance(value, String)))
 
     execute_is_string.arg_names = ["value"]
 
     def execute_is_list(self, exec_ctx):
-        is_number = isinstance(exec_ctx.symbol_table.get("value"), List)
-        return RTResult().success(Number.true if is_number else Number.false)
+        value = exec_ctx.symbol_table.get("value")
+        return RTResult().success(Boolean(isinstance(value, List)))
 
     execute_is_list.arg_names = ["value"]
 
     def execute_is_function(self, exec_ctx):
-        is_number = isinstance(exec_ctx.symbol_table.get("value"), BaseFunction)
-        return RTResult().success(Number.true if is_number else Number.false)
+        value = exec_ctx.symbol_table.get("value")
+        return RTResult().success(Boolean(isinstance(value, BaseFunction)))
 
     execute_is_function.arg_names = ["value"]
 
@@ -86,7 +88,7 @@ class BuiltInFunction(BaseFunction):
             )
 
         list_.elements.append(value)
-        return RTResult().success(Number.null)
+        return RTResult().success(NOTHING)
 
     execute_append.arg_names = ["list", "value"]
 
@@ -155,7 +157,7 @@ class BuiltInFunction(BaseFunction):
             )
 
         list_a.elements.extend(list_b.elements)
-        return RTResult().success(Number.null)
+        return RTResult().success(NOTHING)
 
     execute_extend.arg_names = ["list_a", "list_b"]
 
@@ -183,7 +185,7 @@ class BuiltInFunction(BaseFunction):
     def to_number(self, convert, exec_ctx):
         value = exec_ctx.symbol_table.get("value")
 
-        if isinstance(value, (Number, String)) and not isinstance(value, Nothing):
+        if isinstance(value, (Number, String)):
             try:
                 return RTResult().success(Number(convert(value.value)))
             except (ValueError, OverflowError):

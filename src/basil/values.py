@@ -1,3 +1,4 @@
+import copy
 import math
 
 from .errors import RTError
@@ -111,17 +112,15 @@ class Value:
     def ored_by(self, other):
         return None, self.illegal_operation(other)
 
-    def notted(self, other):
-        return None, self.illegal_operation(other)
-
     def execute(self, args, interpreter):
         return RTResult().failure(self.illegal_operation())
 
     def copy(self):
-        raise Exception("Метод копіювання не визначено")
+        # Shallow on purpose: the copies of a list share its elements.
+        return copy.copy(self)
 
     def is_true(self):
-        return False
+        return True
 
     def illegal_operation(self, other=None):
         if not other:
@@ -182,7 +181,7 @@ class Number(Value):
 
     def get_comparison_eq(self, other):
         if isinstance(other, Number):
-            return Number(int(self.value == other.value)).set_context(
+            return Boolean(self.value == other.value).set_context(
                 self.context
             ), None
         else:
@@ -190,7 +189,7 @@ class Number(Value):
 
     def get_comparison_ne(self, other):
         if isinstance(other, Number):
-            return Number(int(self.value != other.value)).set_context(
+            return Boolean(self.value != other.value).set_context(
                 self.context
             ), None
         else:
@@ -198,19 +197,19 @@ class Number(Value):
 
     def get_comparison_lt(self, other):
         if isinstance(other, Number):
-            return Number(int(self.value < other.value)).set_context(self.context), None
+            return Boolean(self.value < other.value).set_context(self.context), None
         else:
             return None, Value.illegal_operation(self, other)
 
     def get_comparison_gt(self, other):
         if isinstance(other, Number):
-            return Number(int(self.value > other.value)).set_context(self.context), None
+            return Boolean(self.value > other.value).set_context(self.context), None
         else:
             return None, Value.illegal_operation(self, other)
 
     def get_comparison_lte(self, other):
         if isinstance(other, Number):
-            return Number(int(self.value <= other.value)).set_context(
+            return Boolean(self.value <= other.value).set_context(
                 self.context
             ), None
         else:
@@ -218,36 +217,11 @@ class Number(Value):
 
     def get_comparison_gte(self, other):
         if isinstance(other, Number):
-            return Number(int(self.value >= other.value)).set_context(
+            return Boolean(self.value >= other.value).set_context(
                 self.context
             ), None
         else:
             return None, Value.illegal_operation(self, other)
-
-    def anded_by(self, other):
-        if isinstance(other, Number):
-            return Number(int(self.value and other.value)).set_context(
-                self.context
-            ), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def ored_by(self, other):
-        if isinstance(other, Number):
-            return Number(int(self.value or other.value)).set_context(
-                self.context
-            ), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def notted(self):
-        return Number(1 if self.value == 0 else 0).set_context(self.context), None
-
-    def copy(self):
-        copy = type(self)(self.value)
-        copy.set_pos(self.pos_start, self.pos_end)
-        copy.set_context(self.context)
-        return copy
 
     def is_true(self):
         return self.value != 0
@@ -259,13 +233,26 @@ class Number(Value):
         return str(self.value)
 
 
-class Nothing(Number):
-    """Still a zero to programs, but the interactive mode does not echo it."""
+class Boolean(Number):
+    def __init__(self, value):
+        # Kept as 1 or 0, so that arithmetic on it cannot yield a Python bool.
+        super().__init__(int(value))
+
+    def __str__(self):
+        return "ПРАВДА" if self.value else "НЕПРАВДА"
+
+    __repr__ = __str__
 
 
-Number.null = Nothing(0)
-Number.false = Number(0)
-Number.true = Number(1)
+class Nothing(Value):
+    def is_true(self):
+        return False
+
+    def __repr__(self):
+        return "НІЧОГО"
+
+
+NOTHING = Nothing()
 Number.math_PI = Number(math.pi)
 
 
@@ -289,12 +276,6 @@ class String(Value):
     def is_true(self):
         return len(self.value) > 0
 
-    def copy(self):
-        copy = String(self.value)
-        copy.set_pos(self.pos_start, self.pos_end)
-        copy.set_context(self.context)
-        return copy
-
     def __str__(self):
         return self.value
 
@@ -308,9 +289,7 @@ class List(Value):
         self.elements = elements
 
     def added_to(self, other):
-        new_list = self.copy()
-        new_list.elements.append(other)
-        return new_list, None
+        return List([*self.elements, other]).set_context(self.context), None
 
     def subbed_by(self, other):
         if isinstance(other, Number):
@@ -352,11 +331,8 @@ class List(Value):
         else:
             return None, Value.illegal_operation(self, other)
 
-    def copy(self):
-        copy = List(self.elements)
-        copy.set_pos(self.pos_start, self.pos_end)
-        copy.set_context(self.context)
-        return copy
+    def is_true(self):
+        return len(self.elements) > 0
 
     def __str__(self):
         return ", ".join([str(x) for x in self.elements])

@@ -192,13 +192,19 @@ class Parser:
             self.expect(TT_EQ, "'='")
             return VarAssignNode(var_name, self.expr())
 
-        return self.bin_op(self.comp_expr, ((TT_KEYWORD, "ТА"), (TT_KEYWORD, "АБО")))
+        return self.bin_op(self.and_expr, ((TT_KEYWORD, "АБО"),))
 
-    def comp_expr(self):
+    def and_expr(self):
+        return self.bin_op(self.not_expr, ((TT_KEYWORD, "ТА"),))
+
+    def not_expr(self):
         if self.at("НЕ"):
             op_tok = self.advance()
-            return UnaryOpNode(op_tok, self.comp_expr())
+            return UnaryOpNode(op_tok, self.not_expr())
 
+        return self.comp_expr()
+
+    def comp_expr(self):
         return self.bin_op(
             self.arith_expr, (TT_EE, TT_NE, TT_LT, TT_GT, TT_LTE, TT_GTE)
         )

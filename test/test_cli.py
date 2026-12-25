@@ -102,7 +102,7 @@ class InteractiveTest(unittest.TestCase):
             "ф()",
             "ДРУКУЙ(1); 2",
         )
-        self.assertEqual(stdout, '6\n0\n"так"\n5\nу\n0\n1\n2\n\n')
+        self.assertEqual(stdout, '6\nНЕПРАВДА\n"так"\n5\nу\n0\n1\n2\n\n')
         self.assertEqual(stderr, "")
 
     def test_an_error_keeps_the_session(self):
