@@ -70,10 +70,10 @@ def _execute(interpreter, line):
         result = interpreter.run_node(node)
         if result.error:
             print(result.error.as_string(), file=sys.stderr)
-        elif _echoed(node) and not isinstance(result.value, Nothing):
-            print(repr(result.value))
         if result.should_return():
             return
+        if _echoed(node) and not isinstance(result.value, Nothing):
+            print(repr(result.value))
 
 
 def _echoed(node):

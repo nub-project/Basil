@@ -5,6 +5,7 @@ from .errors import RTError
 from .lexer import (
     TT_DIV,
     TT_EE,
+    TT_EOF,
     TT_GT,
     TT_GTE,
     TT_KEYWORD,
@@ -16,7 +17,6 @@ from .lexer import (
     TT_NEWLINE,
     TT_PLUS,
     TT_POW,
-    TT_EOF,
     Lexer,
 )
 from .nodes import ListNode
