@@ -1,6 +1,8 @@
+import io
 import unittest
+from contextlib import redirect_stdout
 
-from src.basil.interpreter import parse
+from src.basil.interpreter import Interpreter, parse
 
 
 class SyntaxErrorTestCase(unittest.TestCase):
@@ -58,6 +60,21 @@ class StatementTest(SyntaxErrorTestCase):
             with self.subTest(keyword):
                 details = f"'{keyword}' є оператором і не має значення"
                 self.assert_error(source, 1, 12, details)
+
+
+class CallTest(unittest.TestCase):
+    def test_calls_chain(self):
+        source = """
+ФУНКЦІЯ зовнішня()
+    ПОВЕРНУТИ ФУНКЦІЯ(а) -> ФУНКЦІЯ() -> 7
+КІНЕЦЬ
+ДРУК(зовнішня()(1)())
+"""
+        output = io.StringIO()
+        with redirect_stdout(output):
+            error = Interpreter().run_source("<тест>", source)
+        self.assertIsNone(error, error and error.as_string())
+        self.assertEqual(output.getvalue(), "7\n")
 
 
 class ContextTest(SyntaxErrorTestCase):

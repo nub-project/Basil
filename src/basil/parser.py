@@ -210,14 +210,14 @@ class Parser:
         return self.bin_op(self.call, (TT_POW,), self.factor)
 
     def call(self):
-        atom = self.atom()
+        node = self.atom()
 
-        if self.tok.type == TT_LPAREN:
+        while self.tok.type == TT_LPAREN:
             self.advance()
             arg_nodes, _ = self.comma_separated(self.expr, TT_RPAREN, ")")
-            return CallNode(atom, arg_nodes)
+            node = CallNode(node, arg_nodes)
 
-        return atom
+        return node
 
     def comma_separated(self, item, closing_type, closing):
         items = []
