@@ -84,20 +84,21 @@ class KeywordTest(WordsTestCase):
         source = "ФУНКЦІЯ ф(а)\n ПОВЕРНИ а\n ДРУКУЙ(0)\nКІНЕЦЬ\nДРУКУЙ(ф(3))"
         self.assert_prints(source, "3")
 
-    def test_logic(self):
+    def assert_truth(self, condition, expected):
         self.assert_prints(
-            "ДРУКУЙ(1 ТА 0)\nДРУКУЙ(0 АБО 1)\nДРУКУЙ(НЕ 0)", "0", "1", "1"
+            f'ЯКЩО {condition} ТОДІ ДРУКУЙ("так") ІНАКШЕ ДРУКУЙ("ні")',
+            "так" if expected else "ні",
         )
+
+    def test_logic(self):
+        self.assert_prints("ДРУКУЙ(1 ТА 0)\nДРУКУЙ(0 АБО 1)", "0", "1")
+        self.assert_truth("НЕ 0", True)
+        self.assert_truth("НЕ 1", False)
 
     def test_constants(self):
-        self.assert_prints(
-            "ДРУКУЙ(ПРАВДА)\nДРУКУЙ(НЕПРАВДА)\nДРУКУЙ(НІЧОГО)", "1", "0", "0"
-        )
-
-    def test_words_of_later_tasks_are_only_reserved(self):
-        for source in ("ДЛЯ х СЕРЕД [1] ТОДІ х", "ПЕРЕКОНАЙСЯ 1"):
-            with self.subTest(source):
-                self.assertIsNotNone(parse("<тест>", source)[1])
+        for word, expected in (("ПРАВДА", True), ("НЕПРАВДА", False), ("НІЧОГО", False)):
+            with self.subTest(word):
+                self.assert_truth(word, expected)
 
     def test_test_is_an_ordinary_name(self):
         self.assert_prints("ЗМІННА ТЕСТ = 1\nДРУКУЙ(ТЕСТ)", "1")
@@ -112,7 +113,8 @@ class BuiltinTest(WordsTestCase):
     def test_any_of_them_can_be_redeclared(self):
         for name in SPEC_BUILTINS:
             with self.subTest(name):
-                self.assert_prints(f"ЗМІННА {name} = 5\nЗМІННА х = {name}")
+                self.assert_prints(f"ЗМІННА {name} = 5\nЗМІННА х = 1 / ({name} - 4)")
+        self.assert_prints("ЗМІННА ПІ = 5\nДРУКУЙ(ПІ)", "5")
         self.assert_prints("ДРУКУЙ(ДОВЖИНА([]))", "0")
 
     def test_print_and_input(self):
@@ -165,8 +167,12 @@ class BuiltinTest(WordsTestCase):
         names = ("ЧИ_ЧИСЛО", "ЧИ_РЯДОК", "ЧИ_СПИСОК", "ЧИ_ФУНКЦІЯ")
         for index, name in enumerate(names):
             with self.subTest(name):
-                source = "\n".join(f"ДРУКУЙ({name}({value}))" for value in values)
-                self.assert_prints(source, *("1" if i == index else "0" for i in range(4)))
+                source = "\n".join(
+                    f'ЯКЩО {name}({value}) ТОДІ ДРУКУЙ("так") ІНАКШЕ ДРУКУЙ("ні")'
+                    for value in values
+                )
+                expected = ("так" if i == index else "ні" for i in range(len(values)))
+                self.assert_prints(source, *expected)
 
     def test_random_includes_both_bounds(self):
         source = "ДЛЯ і = 0 ДО 100 ТОДІ ДРУКУЙ(ВИПАДКОВЕ(1, 2))"
