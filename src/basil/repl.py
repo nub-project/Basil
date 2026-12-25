@@ -60,8 +60,7 @@ def repl():
 
 
 def _execute(interpreter, line):
-    # The lexer needs a newline to end a comment.
-    program, error = parse(NAME, line + "\n")
+    program, error = parse(NAME, line)
     if error:
         print(error.as_string(), file=sys.stderr)
         return

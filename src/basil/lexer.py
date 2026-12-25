@@ -32,6 +32,7 @@ TT_GTE = "GTE"
 TT_COMMA = "COMMA"
 TT_ARROW = "ARROW"
 TT_NEWLINE = "NEWLINE"
+TT_COMMENT = "COMMENT"
 TT_EOF = "EOF"
 
 KEYWORDS = [
@@ -102,8 +103,8 @@ class Position:
 class Lexer:
     def __init__(self, fn, text):
         self.fn = fn
-        self.text = text
-        self.pos = Position(-1, 0, -1, fn, text)
+        self.text = text.replace("\r\n", "\n")
+        self.pos = Position(-1, 0, -1, fn, self.text)
         self.current_char = None
         self.advance()
 
@@ -120,9 +121,9 @@ class Lexer:
             if self.current_char in " \t":
                 self.advance()
             elif self.current_char == "#":
-                self.skip_comment()
+                tokens.append(self.make_comment())
             elif self.current_char in ";\n":
-                tokens.append(Token(TT_NEWLINE, pos_start=self.pos))
+                tokens.append(Token(TT_NEWLINE, self.current_char, self.pos))
                 self.advance()
             elif self.current_char in DIGITS:
                 tokens.append(self.make_number())
@@ -289,10 +290,11 @@ class Lexer:
 
         return Token(tok_type, pos_start=pos_start, pos_end=self.pos)
 
-    def skip_comment(self):
-        self.advance()
+    def make_comment(self):
+        pos_start = self.pos.copy()
 
-        while self.current_char != "\n":
+        while self.current_char not in (None, "\n"):
             self.advance()
 
-        self.advance()
+        text = self.text[pos_start.idx : self.pos.idx]
+        return Token(TT_COMMENT, text, pos_start, self.pos)

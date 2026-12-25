@@ -3,6 +3,7 @@ import os
 from .builtin_functions import BuiltInFunction
 from .errors import RTError
 from .lexer import (
+    TT_COMMENT,
     TT_DIV,
     TT_EE,
     TT_EOF,
@@ -424,6 +425,7 @@ def parse(fn, text):
     if error:
         return None, error
 
+    tokens = [token for token in tokens if token.type != TT_COMMENT]
     if all(token.type in (TT_NEWLINE, TT_EOF) for token in tokens):
         return ListNode([], tokens[0].pos_start, tokens[-1].pos_end), None
 
