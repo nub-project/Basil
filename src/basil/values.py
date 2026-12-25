@@ -161,10 +161,17 @@ class Number(Value):
             return None, Value.illegal_operation(self, other)
 
     def powed_by(self, other):
-        if isinstance(other, Number):
-            return Number(self.value**other.value).set_context(self.context), None
-        else:
+        if not isinstance(other, Number):
             return None, Value.illegal_operation(self, other)
+
+        if self.value == 0 and other.value < 0:
+            details = "Нуль не можна підносити до від'ємного степеня"
+        else:
+            result = self.value**other.value
+            if not isinstance(result, complex):
+                return Number(result).set_context(self.context), None
+            details = "Від'ємне число не можна підносити до дробового степеня"
+        return None, RTError(self.pos_start, other.pos_end, details, self.context)
 
     def is_true(self):
         return self.value != 0

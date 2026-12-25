@@ -1,5 +1,6 @@
 import operator
 import os
+import sys
 
 from .builtin_functions import BuiltInFunction
 from .errors import RTError
@@ -40,6 +41,15 @@ ORDERINGS = {
     TT_LTE: operator.le,
     TT_GTE: operator.ge,
 }
+
+# What Python may raise in the middle of a valid operation.
+LIMITS = {
+    OverflowError: "Число надто велике",
+    MemoryError: "Недостатньо пам'яті",
+}
+
+# Numbers are as long as the program makes them.
+sys.set_int_max_str_digits(0)
 
 
 class Function(BaseFunction):
@@ -96,7 +106,12 @@ class Interpreter:
     def visit(self, node, context):
         method_name = f"visit_{type(node).__name__}"
         method = getattr(self, method_name, self.no_visit_method)
-        return method(node, context)
+        try:
+            return method(node, context)
+        except tuple(LIMITS) as error:
+            return RTResult().failure(
+                RTError(node.pos_start, node.pos_end, LIMITS[type(error)], context)
+            )
 
     def no_visit_method(self, node, context):
         raise Exception(f"Не визначено методу visit_{type(node).__name__}")
