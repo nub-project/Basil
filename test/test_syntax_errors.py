@@ -60,6 +60,32 @@ class StatementTest(SyntaxErrorTestCase):
                 self.assert_error(source, 1, 12, details)
 
 
+class ContextTest(SyntaxErrorTestCase):
+    def test_loop_words_outside_a_loop(self):
+        for word in ("ЗУПИНИТИ", "ПРОДОВЖИТИ"):
+            details = f"'{word}' можна писати лише в циклі"
+            with self.subTest(word):
+                self.assert_error(f"1\n  {word}", 2, 3, details)
+                self.assert_error(f"ЯКЩО 1 ТОДІ {word}", 1, 13, details)
+                source = f"ПОКИ 1 ТОДІ\n ФУНКЦІЯ ф()\n  {word}\n КІНЕЦЬ\nКІНЕЦЬ"
+                self.assert_error(source, 3, 3, details)
+                self.assert_error(f"ПОКИ 0 ТОДІ 1\n{word}", 2, 1, details)
+
+    def test_return_outside_a_function(self):
+        details = "'ПОВЕРНУТИ' можна писати лише у функції"
+        self.assert_error("ПОВЕРНУТИ 0", 1, 1, details)
+        self.assert_error("ПОКИ 1 ТОДІ\n    ПОВЕРНУТИ\nКІНЕЦЬ", 2, 5, details)
+        self.assert_error("ФУНКЦІЯ ф()\nКІНЕЦЬ\nПОВЕРНУТИ", 3, 1, details)
+
+    def test_inside_their_places(self):
+        self.assert_parses(
+            "ПОКИ 1 ТОДІ ЗУПИНИТИ",
+            "ДЛЯ і = 0 ДО 2 ТОДІ\n ЯКЩО і ТОДІ ПРОДОВЖИТИ\nКІНЕЦЬ",
+            "ФУНКЦІЯ ф()\n ПОКИ 1 ТОДІ\n  ПОВЕРНУТИ\n КІНЕЦЬ\n ПОВЕРНУТИ 1\nКІНЕЦЬ",
+            "ПОКИ 1 ТОДІ\n ЗМІННА ф = ФУНКЦІЯ() -> 1\n ЗУПИНИТИ\nКІНЕЦЬ",
+        )
+
+
 class BlockTest(SyntaxErrorTestCase):
     def test_unclosed_blocks_point_at_their_start(self):
         for keyword, header in (

@@ -111,9 +111,10 @@ class InteractiveTest(unittest.TestCase):
         self.assertIn("Ділення на нуль", stderr)
         self.assertIn("Невірний синтаксис", stderr)
 
-    def test_no_echo_when_a_break_leaves_a_function(self):
-        lines = "ФУНКЦІЯ ф(); ЗУПИНИТИ; КІНЕЦЬ", "ф()"
-        self.assertEqual(self.session(*lines), ("\n", ""))
+    def test_a_break_outside_a_loop_is_rejected(self):
+        stdout, stderr = self.session("ФУНКЦІЯ ф(); ЗУПИНИТИ; КІНЕЦЬ", "1")
+        self.assertEqual(stdout, "1\n\n")
+        self.assertIn("'ЗУПИНИТИ' можна писати лише в циклі", stderr)
 
     def test_blank_lines_and_comments(self):
         self.assertEqual(self.session("", "   ", "# коментар", "1"), ("1\n\n", ""))

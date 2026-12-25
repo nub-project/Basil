@@ -70,6 +70,8 @@ class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
         self.idx = 0
+        self.in_loop = False
+        self.in_function = False
 
     @property
     def tok(self):
@@ -145,11 +147,16 @@ class Parser:
         pos_start = self.tok.pos_start.copy()
 
         if self.at("ПОВЕРНУТИ"):
+            if not self.in_function:
+                self.fail("'ПОВЕРНУТИ' можна писати лише у функції")
             self.advance()
             expr = None
             if not self.opens_block() and not self.at(*BLOCK_ENDS):
                 expr = self.expr()
             return ReturnNode(expr, pos_start, self.tok.pos_start.copy())
+
+        if self.at("ПРОДОВЖИТИ", "ЗУПИНИТИ") and not self.in_loop:
+            self.fail(f"'{self.tok.value}' можна писати лише в циклі")
 
         if self.at("ПРОДОВЖИТИ"):
             self.advance()
@@ -283,10 +290,13 @@ class Parser:
 
     def loop_body(self, opener):
         self.expect_keyword("ТОДІ")
-        if not self.opens_block():
-            return self.statement()
-        body = self.statements()
-        self.close(opener)
+        outer, self.in_loop = self.in_loop, True
+        if self.opens_block():
+            body = self.statements()
+            self.close(opener)
+        else:
+            body = self.statement()
+        self.in_loop = outer
         return body
 
     def for_statement(self):
@@ -321,8 +331,11 @@ class Parser:
 
         if not self.opens_block():
             self.unexpected("'->' або новий рядок")
+        outer = self.in_loop, self.in_function
+        self.in_loop, self.in_function = False, True
         body = self.statements()
         self.close(opener)
+        self.in_loop, self.in_function = outer
         return FuncDefNode(var_name_tok, arg_name_toks, body, False)
 
     def bin_op(self, func_a, ops, func_b=None):
