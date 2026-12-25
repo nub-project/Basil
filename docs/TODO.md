@@ -3,7 +3,7 @@
 ## refactor: python package
 
 - [ ] refactor: move the interpreter into a basil package
-  - Do: `src/basil/` (`__init__.py` з `__version__ = "3.0.0.dev0"`, `__main__.py`, окремі модулі для лексера, вузлів, парсера, значень, вбудованих функцій, інтерпретатора, помилок), `tools/basil.py`, як в `../Udav`. PEP 8. Файли читати в UTF-8 (BOM дозволено). `test/п_*.basil` перетворити на `test/run/<зрозуміла_назва>.basil` з `.expected` і `.stdin`; `test/test_run.py` запускає кожну підпроцесом. Мову не змінювати; виправляти лише те, без чого програми не запускаються.
+  - Do: `src/basil/` (`__init__.py` з `__version__ = "3.0.0.dev0"`, `__main__.py`, окремі модулі для лексера, вузлів, парсера, значень, вбудованих функцій, інтерпретатора, помилок), `tools/basil.py`, як в `../Udav`. PEP 8. Файли читати в UTF-8 (BOM дозволено). `test/п_*.basil` перетворити на `test/run/<зрозуміла_назва>.basil` з `.expected` і `.stdin`; `test/test_run.py` запускає кожну підпроцесом; `test/__init__.py` обов'язковий, інакше `test` знаходиться у стандартній бібліотеці. Мову не змінювати; виправляти лише те, без чого програми не запускаються.
   - Done when: усі приклади проходять на Windows, старих `src/*.py` немає.
   - Check: `python -m unittest test.test_run`
 - [ ] feat: add the family command line
@@ -63,13 +63,13 @@
 ## docs: basil 3.0
 
 - [ ] docs: rewrite the readme and the site for 3.0
-  - Do: README, CONTRIBUTING, `website/` обома мовами за структурою `../Udav/website` (встановлення, синтаксис, приклади, слова, команди, тести, форматер, обмеження, перехід з 2.0), `website/basil.tmLanguage.json`. Перевірити, що favicon і логотип відповідають `assets/`. `test/test_docs.py` перевіряє `--check` для прикладів коду, як у `../Udav/test/test_docs.py`.
+  - Do: README, CONTRIBUTING, `website/` обома мовами за структурою `../Udav/website` (встановлення, синтаксис, приклади, слова, команди, тести, форматер, обмеження, перехід з 2.0), `website/basil.tmLanguage.json`. У README лишити подяку `py-myopl-code`: код походить від нього. Перевірити, що favicon і логотип відповідають `assets/`. `test/test_docs.py` перевіряє `--check` для прикладів коду, як у `../Udav/test/test_docs.py`.
   - Done when: у документації немає старих слів поза сторінкою переходу; сайт збирається (`npm --prefix website run build`).
   - Check: `python -m unittest test.test_docs`
 
 ## chore: release 3.0.0
 
 - [ ] chore: add release packaging for 3.0.0
-  - Do: `tools/build.py`, `tools/basil.cmd`, `nfpm.yaml`, `pyproject.toml`, `.gitattributes`, `.github/workflows/release.yml` за взірцем `../Udav`; перевірки на одному Linux-раннері. Версія `3.0.0`.
-  - Done when: `dist/basil.pyz` запускає програму й тести; архіви мають потрібний вміст.
-  - Check: `python tools/build.py && python dist/basil.pyz --version`
+  - Do: `tools/build.py`, `tools/basil.cmd`, `nfpm.yaml`, `pyproject.toml`, `.gitattributes`, `.github/workflows/release.yml` за взірцем `../Udav`; перевірки на одному Linux-раннері. Версія `3.0.0`. `test/test_build.py`, як в `../Udav`.
+  - Done when: `dist/basil.pyz` запускає програму й тести; тести перевіряють вміст архівів і запуск програми через `.pyz`.
+  - Check: `python -m unittest test.test_build`
