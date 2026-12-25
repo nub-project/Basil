@@ -17,6 +17,7 @@ from .lexer import (
     TT_LT,
     TT_LTE,
     TT_MINUS,
+    TT_MOD,
     TT_MUL,
     TT_NE,
     TT_NEWLINE,
@@ -206,7 +207,7 @@ class Parser:
         return self.bin_op(self.term, (TT_PLUS, TT_MINUS))
 
     def term(self):
-        return self.bin_op(self.factor, (TT_MUL, TT_DIV))
+        return self.bin_op(self.factor, (TT_MUL, TT_DIV, TT_MOD))
 
     def factor(self):
         if self.tok.type in (TT_PLUS, TT_MINUS):

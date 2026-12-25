@@ -12,6 +12,7 @@ from .lexer import (
     TT_LT,
     TT_LTE,
     TT_MINUS,
+    TT_MOD,
     TT_MUL,
     TT_NE,
     TT_PLUS,
@@ -219,6 +220,8 @@ class Interpreter:
             result, error = left.multed_by(right)
         elif node.op_tok.type == TT_DIV:
             result, error = left.dived_by(right)
+        elif node.op_tok.type == TT_MOD:
+            result, error = left.modded_by(right)
         elif node.op_tok.type == TT_POW:
             result, error = left.powed_by(right)
         elif node.op_tok.type == TT_EE:
