@@ -88,28 +88,10 @@ class Value:
     def powed_by(self, other):
         return None, self.illegal_operation(other)
 
-    def get_comparison_eq(self, other):
-        return None, self.illegal_operation(other)
-
-    def get_comparison_ne(self, other):
-        return None, self.illegal_operation(other)
-
-    def get_comparison_lt(self, other):
-        return None, self.illegal_operation(other)
-
-    def get_comparison_gt(self, other):
-        return None, self.illegal_operation(other)
-
-    def get_comparison_lte(self, other):
-        return None, self.illegal_operation(other)
-
-    def get_comparison_gte(self, other):
-        return None, self.illegal_operation(other)
-
-    def anded_by(self, other):
-        return None, self.illegal_operation(other)
-
-    def ored_by(self, other):
+    def compare(self, op, other):
+        for kind in (Number, String):
+            if isinstance(self, kind) and isinstance(other, kind):
+                return Boolean(op(self.value, other.value)), None
         return None, self.illegal_operation(other)
 
     def execute(self, args, interpreter):
@@ -133,6 +115,9 @@ class Number(Value):
         super().__init__()
         self.value = value
 
+    def __eq__(self, other):
+        return isinstance(other, Number) and self.value == other.value
+
     def added_to(self, other):
         if isinstance(other, Number):
             return Number(self.value + other.value).set_context(self.context), None
@@ -148,6 +133,8 @@ class Number(Value):
     def multed_by(self, other):
         if isinstance(other, Number):
             return Number(self.value * other.value).set_context(self.context), None
+        elif isinstance(other, String) and isinstance(self.value, int):
+            return String(self.value * other.value).set_context(self.context), None
         else:
             return None, Value.illegal_operation(self, other)
 
@@ -179,50 +166,6 @@ class Number(Value):
         else:
             return None, Value.illegal_operation(self, other)
 
-    def get_comparison_eq(self, other):
-        if isinstance(other, Number):
-            return Boolean(self.value == other.value).set_context(
-                self.context
-            ), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def get_comparison_ne(self, other):
-        if isinstance(other, Number):
-            return Boolean(self.value != other.value).set_context(
-                self.context
-            ), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def get_comparison_lt(self, other):
-        if isinstance(other, Number):
-            return Boolean(self.value < other.value).set_context(self.context), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def get_comparison_gt(self, other):
-        if isinstance(other, Number):
-            return Boolean(self.value > other.value).set_context(self.context), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def get_comparison_lte(self, other):
-        if isinstance(other, Number):
-            return Boolean(self.value <= other.value).set_context(
-                self.context
-            ), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def get_comparison_gte(self, other):
-        if isinstance(other, Number):
-            return Boolean(self.value >= other.value).set_context(
-                self.context
-            ), None
-        else:
-            return None, Value.illegal_operation(self, other)
-
     def is_true(self):
         return self.value != 0
 
@@ -245,6 +188,9 @@ class Boolean(Number):
 
 
 class Nothing(Value):
+    def __eq__(self, other):
+        return isinstance(other, Nothing)
+
     def is_true(self):
         return False
 
@@ -261,6 +207,9 @@ class String(Value):
         super().__init__()
         self.value = value
 
+    def __eq__(self, other):
+        return isinstance(other, String) and self.value == other.value
+
     def added_to(self, other):
         if isinstance(other, String):
             return String(self.value + other.value).set_context(self.context), None
@@ -268,7 +217,7 @@ class String(Value):
             return None, Value.illegal_operation(self, other)
 
     def multed_by(self, other):
-        if isinstance(other, Number):
+        if isinstance(other, Number) and isinstance(other.value, int):
             return String(self.value * other.value).set_context(self.context), None
         else:
             return None, Value.illegal_operation(self, other)
@@ -288,33 +237,11 @@ class List(Value):
         super().__init__()
         self.elements = elements
 
+    def __eq__(self, other):
+        return isinstance(other, List) and self.elements == other.elements
+
     def added_to(self, other):
         return List([*self.elements, other]).set_context(self.context), None
-
-    def subbed_by(self, other):
-        if isinstance(other, Number):
-            new_list = self.copy()
-            try:
-                new_list.elements.pop(other.value)
-                return new_list, None
-            except (IndexError, OverflowError, TypeError):
-                return None, RTError(
-                    other.pos_start,
-                    other.pos_end,
-                    "Елемент за цим індексом не може бути видалений зі списку, "
-                    "оскільки індекс знаходиться поза його межами",
-                    self.context,
-                )
-        else:
-            return None, Value.illegal_operation(self, other)
-
-    def multed_by(self, other):
-        if isinstance(other, List):
-            new_list = self.copy()
-            new_list.elements.extend(other.elements)
-            return new_list, None
-        else:
-            return None, Value.illegal_operation(self, other)
 
     def dived_by(self, other):
         if isinstance(other, Number):
@@ -345,6 +272,11 @@ class BaseFunction(Value):
     def __init__(self, name):
         super().__init__()
         self.name = name or "<анонімний>"
+        # Every read of a variable copies the value; the copies share this.
+        self.identity = object()
+
+    def __eq__(self, other):
+        return isinstance(other, BaseFunction) and self.identity is other.identity
 
     def generate_new_context(self):
         new_context = Context(self.name, self.context, self.pos_start)

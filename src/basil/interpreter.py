@@ -1,3 +1,4 @@
+import operator
 import os
 
 from .builtin_functions import BuiltInFunction
@@ -32,6 +33,13 @@ from .values import (
     SymbolTable,
 )
 from .words import FUNCTIONS, PI
+
+ORDERINGS = {
+    TT_LT: operator.lt,
+    TT_GT: operator.gt,
+    TT_LTE: operator.le,
+    TT_GTE: operator.ge,
+}
 
 
 class Function(BaseFunction):
@@ -226,22 +234,17 @@ class Interpreter:
         elif node.op_tok.type == TT_POW:
             result, error = left.powed_by(right)
         elif node.op_tok.type == TT_EE:
-            result, error = left.get_comparison_eq(right)
+            result, error = Boolean(left == right), None
         elif node.op_tok.type == TT_NE:
-            result, error = left.get_comparison_ne(right)
-        elif node.op_tok.type == TT_LT:
-            result, error = left.get_comparison_lt(right)
-        elif node.op_tok.type == TT_GT:
-            result, error = left.get_comparison_gt(right)
-        elif node.op_tok.type == TT_LTE:
-            result, error = left.get_comparison_lte(right)
-        elif node.op_tok.type == TT_GTE:
-            result, error = left.get_comparison_gte(right)
+            result, error = Boolean(left != right), None
+        else:
+            result, error = left.compare(ORDERINGS[node.op_tok.type], right)
 
         if error:
             return res.failure(error)
         else:
-            return res.success(result.set_pos(node.pos_start, node.pos_end))
+            result.set_context(context).set_pos(node.pos_start, node.pos_end)
+            return res.success(result)
 
     def visit_UnaryOpNode(self, node, context):
         res = RTResult()
