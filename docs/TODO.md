@@ -13,7 +13,7 @@
 
 ## fix: lexer and parser
 
-- [ ] fix: read comments, strings and separators correctly
+- [x] fix: read comments, strings and separators correctly
   - Do: SPEC, розділ "Текст програми". Токени зберігають коментарі й відрізняють `;` від нового рядка. `ПРОДОВЖИТИ` працює.
   - Done when: тести покривають коментар в останньому рядку й після коду, екранування, незакритий рядок, `\r\n`.
   - Check: `python -m unittest test.test_lexer`

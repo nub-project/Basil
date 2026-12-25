@@ -1,6 +1,8 @@
+import io
 import unittest
+from contextlib import redirect_stdout
 
-from src.basil.interpreter import parse
+from src.basil.interpreter import Interpreter, parse
 from src.basil.lexer import Lexer
 
 from .test_cli import basil
@@ -90,6 +92,29 @@ class StringTest(unittest.TestCase):
         result = basil(stdin='"а\n1\n')
         self.assertIn("рядок не закрито", result.stderr)
         self.assertIn("1\n", result.stdout)
+
+
+class ContinueTest(unittest.TestCase):
+    def test_skips_the_rest_of_both_loops(self):
+        source = """
+ДЛЯ і = 0 ДО 3 ТОДІ
+    ЯКЩО і == 1 ТОДІ ПРОДОВЖИТИ
+    ДРУК(і)
+КІНЕЦЬ
+ЗМІННА х = 0
+ПОКИ х < 3 ТОДІ
+    ЗМІННА х = х + 1
+    ЯКЩО х == 2 ТОДІ
+        ПРОДОВЖИТИ
+    КІНЕЦЬ
+    ДРУК(х)
+КІНЕЦЬ
+"""
+        output = io.StringIO()
+        with redirect_stdout(output):
+            error = Interpreter().run_source("<тест>", source)
+        self.assertIsNone(error)
+        self.assertEqual(output.getvalue(), "0\n2\n1\n3\n")
 
 
 if __name__ == "__main__":

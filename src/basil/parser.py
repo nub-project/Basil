@@ -165,7 +165,7 @@ class Parser:
                 ReturnNode(expr, pos_start, self.current_tok.pos_start.copy())
             )
 
-        if self.current_tok.matches(TT_KEYWORD, "ПРОДОВЖУВАТИ"):
+        if self.current_tok.matches(TT_KEYWORD, "ПРОДОВЖИТИ"):
             res.register_advancement()
             self.advance()
             return res.success(
@@ -183,7 +183,7 @@ class Parser:
                 InvalidSyntaxError(
                     self.current_tok.pos_start,
                     self.current_tok.pos_end,
-                    "Очікується 'ПОВЕРНУТИ', 'ПРОДОВЖУВАТИ', 'ЗУПИНИТИ', 'ЗМІННА', "
+                    "Очікується 'ПОВЕРНУТИ', 'ПРОДОВЖИТИ', 'ЗУПИНИТИ', 'ЗМІННА', "
                     "'ЯКЩО', 'ДЛЯ', 'ПОКИ', 'ФУНКЦІЯ', ЦІЛЕ, ДІЙСНЕ ідентифікатор, "
                     "'+', '-', '(', '[' або 'НЕ'",
                 )
