@@ -1,7 +1,7 @@
 # Basil
 
 <p align='center'>
-  <img src='assets/icon/icon.png' alt='Basil icon' style="width:50%">
+  <img src='assets/icon.png' alt='Basil icon' style="width:50%">
 </p>
 
 **_Programming language Basil_** is a simple and uncomplicated open source programming language created by modifying the code of another educational project called [py-myopl-code] (https://github.com/davidcallanan/py-myopl-code).
