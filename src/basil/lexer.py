@@ -1,11 +1,12 @@
 import string
 
-from .errors import ExpectedCharError, IllegalCharError
+from .errors import ExpectedCharError, IllegalCharError, StringError
 
 DIGITS = "0123456789"
 UA_LETTERS = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
 LETTERS = string.ascii_letters + UA_LETTERS
 LETTERS_DIGITS = LETTERS + DIGITS
+ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
 
 
 TT_INT = "INT"
@@ -130,7 +131,10 @@ class Lexer:
             elif self.current_char in LETTERS:
                 tokens.append(self.make_identifier())
             elif self.current_char == '"':
-                tokens.append(self.make_string())
+                token, error = self.make_string()
+                if error:
+                    return [], error
+                tokens.append(token)
             elif self.current_char == "+":
                 tokens.append(Token(TT_PLUS, pos_start=self.pos))
                 self.advance()
@@ -201,26 +205,26 @@ class Lexer:
     def make_string(self):
         string = ""
         pos_start = self.pos.copy()
-        escape_character = False
         self.advance()
 
-        escape_characters = {"n": "\n", "t": "\t"}
-
-        while self.current_char is not None and (
-            self.current_char != '"' or escape_character
-        ):
-            if escape_character:
-                string += escape_characters.get(self.current_char, self.current_char)
-            else:
-                if self.current_char == "\\":
-                    escape_character = True
-                else:
-                    string += self.current_char
+        while self.current_char != '"':
+            char = self.current_char
+            escape_start = self.pos.copy()
+            if char == "\\":
+                self.advance()
+            if self.current_char in (None, "\n"):
+                return None, StringError(pos_start, self.pos, "рядок не закрито лапкою")
+            if char == "\\":
+                if self.current_char not in ESCAPES:
+                    details = f"невідоме екранування '\\{self.current_char}'"
+                    self.advance()
+                    return None, StringError(escape_start, self.pos, details)
+                char = ESCAPES[self.current_char]
+            string += char
             self.advance()
-            escape_character = False
 
         self.advance()
-        return Token(TT_STRING, string, pos_start, self.pos)
+        return Token(TT_STRING, string, pos_start, self.pos), None
 
     def make_identifier(self):
         id_str = ""

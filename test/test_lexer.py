@@ -57,5 +57,33 @@ class SeparatorTest(unittest.TestCase):
         )
 
 
+class StringTest(unittest.TestCase):
+    def test_escapes(self):
+        self.assertEqual(
+            tokens(r'''"а\nб\tв\"г\\n # ;"'''), [("STRING", 'а\nб\tв"г\\n # ;')]
+        )
+
+    def assert_error(self, source, line, column, details):
+        error = Lexer("<тест>", source).make_tokens()[1]
+        self.assertIsNotNone(error)
+        start = error.pos_start
+        self.assertEqual((start.ln + 1, start.col + 1), (line, column))
+        self.assertIn(details, error.as_string())
+        self.assertEqual(error.pos_end.ln, start.ln)
+
+    def test_unclosed(self):
+        for source in ('1\n  "а', '1\n  "а\n"', '1\n  "а\r\n"', '1\n  "а\\', '1\n  "а\\\n"'):
+            with self.subTest(source=source):
+                self.assert_error(source, 2, 3, "рядок не закрито")
+
+    def test_unknown_escape(self):
+        self.assert_error(r'"а\qб"', 1, 3, r"невідоме екранування '\q'")
+
+    def test_reported_by_the_command(self):
+        result = basil(stdin='"а\n1\n')
+        self.assertIn("рядок не закрито", result.stderr)
+        self.assertIn("1\n", result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
