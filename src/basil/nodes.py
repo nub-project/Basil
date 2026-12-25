@@ -28,6 +28,15 @@ class ConstantNode:
         self.pos_end = self.tok.pos_end
 
 
+class AssertNode:
+    def __init__(self, condition_node, message_node, pos_start):
+        self.condition_node = condition_node
+        self.message_node = message_node
+
+        self.pos_start = pos_start
+        self.pos_end = (message_node or condition_node).pos_end
+
+
 class ImportNode:
     def __init__(self, path_tok, pos_start):
         self.path_tok = path_tok

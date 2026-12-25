@@ -129,3 +129,29 @@ class LoopControlTest(WordsTestCase):
         for bounds in ("0 ДО 3 КРОК 0", "3 ДО 0 КРОК 0.0", "0 ДО 0 КРОК НЕПРАВДА"):
             with self.subTest(bounds):
                 self.assert_fails(f"ДЛЯ і = {bounds} ТОДІ і", "Крок циклу")
+
+
+class AssertTest(WordsTestCase):
+    def test_a_true_condition_passes_without_reading_the_message(self):
+        source = """
+ПЕРЕКОНАЙСЯ 2 + 2 == 4
+ПЕРЕКОНАЙСЯ "а", 1 / 0
+ФУНКЦІЯ ф(х)
+    ЯКЩО х ТОДІ ПЕРЕКОНАЙСЯ х, "повідомлення"
+КІНЕЦЬ
+ф(1)
+ДРУКУЙ("далі")
+"""
+        self.assert_prints(source, "далі")
+
+    def test_a_false_condition_is_an_error(self):
+        for source, details in (
+            ("ПЕРЕКОНАЙСЯ 1 == 2", "Перевірка не пройшла"),
+            ('ПЕРЕКОНАЙСЯ [], "порожньо"', "Перевірка не пройшла: порожньо"),
+            ("ПЕРЕКОНАЙСЯ НЕПРАВДА, 5", "Перевірка не пройшла: 5"),
+        ):
+            with self.subTest(source):
+                self.assert_fails(source, details)
+
+    def test_it_is_a_statement(self):
+        self.assert_fails("ЗМІННА х = ПЕРЕКОНАЙСЯ 1", "не має значення")

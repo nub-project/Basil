@@ -126,6 +126,30 @@ class Interpreter:
             value.set_context(context).set_pos(node.pos_start, node.pos_end)
         )
 
+    def visit_AssertNode(self, node, context):
+        res = RTResult()
+        condition = res.register(self.visit(node.condition_node, context))
+        if res.should_return():
+            return res
+        if condition.is_true():
+            return res.success(NOTHING)
+
+        details = "Перевірка не пройшла"
+        if node.message_node:
+            message = res.register(self.visit(node.message_node, context))
+            if res.should_return():
+                return res
+            details += f": {message}"
+
+        return res.failure(
+            RTError(
+                node.condition_node.pos_start,
+                node.condition_node.pos_end,
+                details,
+                context,
+            )
+        )
+
     def visit_ImportNode(self, node, context):
         res = RTResult()
         fn = node.path_tok.pos_start.fn

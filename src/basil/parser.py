@@ -28,6 +28,7 @@ from .lexer import (
     TT_STRING,
 )
 from .nodes import (
+    AssertNode,
     BinOpNode,
     BreakNode,
     CallNode,
@@ -159,6 +160,15 @@ class Parser:
             path = self.expect(TT_STRING, "шлях у лапках")
             return ImportNode(path, pos_start)
 
+        if self.at("ПЕРЕКОНАЙСЯ"):
+            self.advance()
+            condition = self.expr()
+            message = None
+            if self.tok.type == TT_COMMA:
+                self.advance()
+                message = self.expr()
+            return AssertNode(condition, message, pos_start)
+
         if self.at("ПОВЕРНИ"):
             if not self.in_function:
                 self.fail("'ПОВЕРНИ' можна писати лише у функції")
@@ -273,7 +283,7 @@ class Parser:
             return expr
         if tok.type == TT_LSQUARE:
             return self.list_expr()
-        if self.at("ЗМІННА", "ЯКЩО", "ДЛЯ", "ПОКИ"):
+        if self.at("ЗМІННА", "ЯКЩО", "ДЛЯ", "ПОКИ", "ПЕРЕКОНАЙСЯ"):
             self.fail(f"'{tok.value}' є оператором і не має значення")
         if self.at("ФУНКЦІЯ"):
             return self.func_def()
