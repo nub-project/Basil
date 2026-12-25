@@ -1,6 +1,7 @@
 import string
 
 from .errors import ExpectedCharError, IllegalCharError, StringError
+from .words import KEYWORDS
 
 DIGITS = "0123456789"
 UA_LETTERS = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
@@ -35,27 +36,6 @@ TT_ARROW = "ARROW"
 TT_NEWLINE = "NEWLINE"
 TT_COMMENT = "COMMENT"
 TT_EOF = "EOF"
-
-KEYWORDS = [
-    "ЗМІННА",
-    "ТАКОЖ",
-    "АБО",
-    "НЕ",
-    "ЯКЩО",
-    "ІНАКШЕ_ЯКЩО",
-    "ІНАКШЕ",
-    "ДЛЯ",
-    "ДО",
-    "КРОК",
-    "ПОКИ",
-    "ФУНКЦІЯ",
-    "ТОДІ",
-    "КІНЕЦЬ",
-    "ПОВЕРНУТИ",
-    "ПРОДОВЖИТИ",
-    "ЗУПИНИТИ",
-]
-
 
 class Token:
     def __init__(self, type_, value=None, pos_start=None, pos_end=None):

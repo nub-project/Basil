@@ -28,6 +28,7 @@ from .values import (
     String,
     SymbolTable,
 )
+from .words import FUNCTIONS, PI
 
 
 class Function(BaseFunction):
@@ -70,7 +71,8 @@ class Function(BaseFunction):
 
 class Interpreter:
     def __init__(self):
-        self.base_dir = ""
+        self.globals = SymbolTable(builtins)
+        self.imported = set()
 
     def run_file(self, path):
         return self.run_source(path, read_source(path))
@@ -80,15 +82,12 @@ class Interpreter:
         if error:
             return error
 
-        outer_dir, self.base_dir = self.base_dir, os.path.dirname(path)
-        try:
-            return self.run_node(node).error
-        finally:
-            self.base_dir = outer_dir
+        self.imported.add(_file_key(path))
+        return self.run_node(node).error
 
     def run_node(self, node):
         context = Context("<програма>")
-        context.symbol_table = global_symbol_table
+        context.symbol_table = self.globals
         return self.visit(node, context)
 
     def visit(self, node, context):
@@ -112,6 +111,55 @@ class Interpreter:
             .set_context(context)
             .set_pos(node.pos_start, node.pos_end)
         )
+
+    def visit_ConstantNode(self, node, context):
+        constants = {
+            "ПРАВДА": Number.true,
+            "НЕПРАВДА": Number.false,
+            "НІЧОГО": Number.null,
+        }
+        value = constants[node.tok.value].copy()
+        return RTResult().success(
+            value.set_context(context).set_pos(node.pos_start, node.pos_end)
+        )
+
+    def visit_ImportNode(self, node, context):
+        res = RTResult()
+        fn = node.path_tok.pos_start.fn
+        path = os.path.join(os.path.dirname(fn), node.path_tok.value)
+        key = _file_key(path)
+        if key in self.imported:
+            return res.success(Number.null)
+
+        try:
+            source = read_source(path)
+        except (OSError, UnicodeError) as error:
+            reason = (
+                "файл не в кодуванні UTF-8"
+                if isinstance(error, UnicodeError)
+                else "не вдалося відкрити файл"
+            )
+            return res.failure(
+                RTError(
+                    node.path_tok.pos_start,
+                    node.path_tok.pos_end,
+                    f"Не вдалося підключити {path}: {reason}",
+                    context,
+                )
+            )
+
+        program, error = parse(path, source)
+        if error:
+            return res.failure(error)
+
+        # Marked before running, so that a cycle back to this file is skipped.
+        self.imported.add(key)
+        module = Context("<програма>", context, node.pos_start)
+        module.symbol_table = self.globals
+        res.register(self.visit(program, module))
+        if res.error:
+            return res
+        return res.success(Number.null)
 
     def visit_ListNode(self, node, context):
         res = RTResult()
@@ -185,7 +233,7 @@ class Interpreter:
             result, error = left.get_comparison_lte(right)
         elif node.op_tok.type == TT_GTE:
             result, error = left.get_comparison_gte(right)
-        elif node.op_tok.matches(TT_KEYWORD, "ТАКОЖ"):
+        elif node.op_tok.matches(TT_KEYWORD, "ТА"):
             result, error = left.anded_by(right)
         elif node.op_tok.matches(TT_KEYWORD, "АБО"):
             result, error = left.ored_by(right)
@@ -367,25 +415,14 @@ class Interpreter:
         return RTResult().success_break()
 
 
-global_symbol_table = SymbolTable()
-global_symbol_table.set("НІЩО", Number.null)
-global_symbol_table.set("БРЕХНЯ", Number.false)
-global_symbol_table.set("ПРАВДА", Number.true)
-global_symbol_table.set("ПІ", Number.math_PI)
-global_symbol_table.set("ДРУК", BuiltInFunction.print)
-global_symbol_table.set("ДРУК_РЕЗУЛЬТАТУ", BuiltInFunction.print_ret)
-global_symbol_table.set("ВВІД", BuiltInFunction.input)
-global_symbol_table.set("ВВІД_ЧИСЛА", BuiltInFunction.input_int)
-global_symbol_table.set("ЧИ_ЧИСЛО", BuiltInFunction.is_number)
-global_symbol_table.set("ЧИ_РЯДОК", BuiltInFunction.is_string)
-global_symbol_table.set("ЧИ_МАСИВ", BuiltInFunction.is_list)
-global_symbol_table.set("ЧИ_ФУНКЦІЯ", BuiltInFunction.is_function)
-global_symbol_table.set("ДОДАТИ", BuiltInFunction.append)
-global_symbol_table.set("ВИЛУЧИТИ", BuiltInFunction.pop)
-global_symbol_table.set("РОЗШИРИТИ", BuiltInFunction.extend)
-global_symbol_table.set("ДОВЖИНА", BuiltInFunction.len)
-global_symbol_table.set("ЗАПУСК", BuiltInFunction.run)
-global_symbol_table.set("ОТРИМАТИ", BuiltInFunction.get)
+builtins = SymbolTable()
+builtins.set(PI, Number.math_PI)
+for name in FUNCTIONS:
+    builtins.set(name, BuiltInFunction(name))
+
+
+def _file_key(path):
+    return os.path.normcase(os.path.realpath(path))
 
 
 def read_source(path):

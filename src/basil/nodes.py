@@ -20,6 +20,22 @@ class StringNode:
         return f"{self.tok}"
 
 
+class ConstantNode:
+    def __init__(self, tok):
+        self.tok = tok
+
+        self.pos_start = self.tok.pos_start
+        self.pos_end = self.tok.pos_end
+
+
+class ImportNode:
+    def __init__(self, path_tok, pos_start):
+        self.path_tok = path_tok
+
+        self.pos_start = pos_start
+        self.pos_end = path_tok.pos_end
+
+
 class ListNode:
     def __init__(self, element_nodes, pos_start, pos_end):
         self.element_nodes = element_nodes

@@ -40,35 +40,35 @@ class CommandLineTest(unittest.TestCase):
             self.assertEqual(result.stderr, "")
 
     def test_runs_a_file_without_printing_its_value(self):
-        self.assert_result(basil(self.program('ДРУК("привіт")\n5\n')), 0, "привіт\n")
+        self.assert_result(basil(self.program('ДРУКУЙ("привіт")\n5\n')), 0, "привіт\n")
 
     def test_runs_an_empty_program(self):
         self.assert_result(basil(self.program("\n\n")), 0)
 
     def test_import_from_the_folder_of_a_cyrillic_path(self):
-        self.program('ДРУК("модуль")\n', "модуль.basil")
-        main = self.program('ОТРИМАТИ("модуль.basil")\n')
+        self.program('ДРУКУЙ("модуль")\n', "модуль.basil")
+        main = self.program('ПІДКЛЮЧИ "модуль.basil"\n')
         self.assert_result(basil(main), 0, "модуль\n")
 
     def test_runtime_error(self):
-        result = basil(self.program("ДРУК(1)\n1 / 0\n"))
+        result = basil(self.program("ДРУКУЙ(1)\n1 / 0\n"))
         self.assert_result(result, 1, "1\n", "Ділення на нуль")
         self.assertIn("програма.basil, рядок 2", result.stderr)
 
     def test_syntax_error(self):
-        path = self.program("ДРУК(\n")
+        path = self.program("ДРУКУЙ(\n")
         for args in ([path], ["--check", path]):
             with self.subTest(args=args):
                 self.assert_result(basil(*args), 1, stderr="Невірний синтаксис")
 
     def test_check_does_not_run(self):
-        self.assert_result(basil("--check", self.program('ДРУК("привіт")\n')), 0)
+        self.assert_result(basil("--check", self.program('ДРУКУЙ("привіт")\n')), 0)
 
     def test_unreadable_files(self):
         missing = str(self.folder / "нема.basil")
         self.assert_result(basil(missing), 1, stderr=f"не вдалося відкрити файл: {missing}")
         binary = self.folder / "cp1251.basil"
-        binary.write_bytes("ДРУК(1)".encode("cp1251"))
+        binary.write_bytes("ДРУКУЙ(1)".encode("cp1251"))
         self.assert_result(basil(str(binary)), 1, stderr="не в кодуванні UTF-8")
 
     def test_wrong_calls(self):
@@ -95,26 +95,26 @@ class InteractiveTest(unittest.TestCase):
             "х + 1",
             "х == 1",
             '"так"',
-            "ДРУК(х)",
-            'ЯКЩО х ТОДІ ДРУК("у")',
+            "ДРУКУЙ(х)",
+            'ЯКЩО х ТОДІ ДРУКУЙ("у")',
             "ДЛЯ і = 0 ДО 2 ТОДІ і",
             "ФУНКЦІЯ ф() -> 0",
             "ф()",
-            "ДРУК(1); 2",
+            "ДРУКУЙ(1); 2",
         )
         self.assertEqual(stdout, '6\n0\n"так"\n5\nу\n0\n1\n2\n\n')
         self.assertEqual(stderr, "")
 
     def test_an_error_keeps_the_session(self):
-        stdout, stderr = self.session("1 / 0", "ДРУК(", "7")
+        stdout, stderr = self.session("1 / 0", "ДРУКУЙ(", "7")
         self.assertEqual(stdout, "7\n\n")
         self.assertIn("Ділення на нуль", stderr)
         self.assertIn("Невірний синтаксис", stderr)
 
     def test_a_break_outside_a_loop_is_rejected(self):
-        stdout, stderr = self.session("ФУНКЦІЯ ф(); ЗУПИНИТИ; КІНЕЦЬ", "1")
+        stdout, stderr = self.session("ФУНКЦІЯ ф(); ПЕРЕРВИ; КІНЕЦЬ", "1")
         self.assertEqual(stdout, "1\n\n")
-        self.assertIn("'ЗУПИНИТИ' можна писати лише в циклі", stderr)
+        self.assertIn("'ПЕРЕРВИ' можна писати лише в циклі", stderr)
 
     def test_blank_lines_and_comments(self):
         self.assertEqual(self.session("", "   ", "# коментар", "1"), ("1\n\n", ""))
@@ -127,13 +127,13 @@ class InteractiveTest(unittest.TestCase):
         self.assertEqual(stderr, "")
 
     def test_end_of_input_inside_a_program_exits(self):
-        self.assertEqual(self.session("ВВІД()"), ("\n", ""))
+        self.assertEqual(self.session("ЗАПИТАЙ()"), ("\n", ""))
 
     def test_imports_from_the_current_folder(self):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "модуль.basil").write_text('ДРУК("є")', encoding="utf-8")
+            Path(folder, "модуль.basil").write_text('ДРУКУЙ("є")', encoding="utf-8")
             self.assertEqual(
-                self.session('ОТРИМАТИ("модуль.basil")', cwd=folder), ("є\n\n", "")
+                self.session('ПІДКЛЮЧИ "модуль.basil"', cwd=folder), ("є\n\n", "")
             )
 
 

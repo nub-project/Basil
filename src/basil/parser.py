@@ -30,10 +30,12 @@ from .nodes import (
     BinOpNode,
     BreakNode,
     CallNode,
+    ConstantNode,
     ContinueNode,
     ForNode,
     FuncDefNode,
     IfNode,
+    ImportNode,
     ListNode,
     NumberNode,
     ReturnNode,
@@ -45,10 +47,10 @@ from .nodes import (
 )
 
 
-BLOCK_ENDS = ("КІНЕЦЬ", "ІНАКШЕ_ЯКЩО", "ІНАКШЕ")
+BLOCK_ENDS = ("КІНЕЦЬ", "А_ЯКЩО", "ІНАКШЕ")
 STRAY = {
     "КІНЕЦЬ": "'КІНЕЦЬ' без відкритого блоку",
-    "ІНАКШЕ_ЯКЩО": "'ІНАКШЕ_ЯКЩО' без відповідного 'ЯКЩО'",
+    "А_ЯКЩО": "'А_ЯКЩО' без відповідного 'ЯКЩО'",
     "ІНАКШЕ": "'ІНАКШЕ' без відповідного 'ЯКЩО'",
 }
 
@@ -123,46 +125,53 @@ class Parser:
 
     def parse(self):
         try:
-            program = self.statements()
+            program = self.statements(top=True)
             if self.tok.type != TT_EOF:
                 self.fail(STRAY[self.tok.value])
         except _Failure as failure:
             return None, failure.error
         return program, None
 
-    def statements(self):
+    def statements(self, top=False):
         pos_start = self.tok.pos_start.copy()
         statements = []
         self.skip_newlines()
 
         while self.tok.type != TT_EOF and not self.at(*BLOCK_ENDS):
-            statements.append(self.statement())
+            statements.append(self.statement(top))
             if not self.opens_block() and not self.at(*BLOCK_ENDS):
                 self.unexpected("новий рядок або ';'")
             self.skip_newlines()
 
         return ListNode(statements, pos_start, self.tok.pos_end.copy())
 
-    def statement(self):
+    def statement(self, top=False):
         pos_start = self.tok.pos_start.copy()
 
-        if self.at("ПОВЕРНУТИ"):
+        if self.at("ПІДКЛЮЧИ"):
+            if not top:
+                self.fail("'ПІДКЛЮЧИ' можна писати лише на верхньому рівні")
+            self.advance()
+            path = self.expect(TT_STRING, "шлях у лапках")
+            return ImportNode(path, pos_start)
+
+        if self.at("ПОВЕРНИ"):
             if not self.in_function:
-                self.fail("'ПОВЕРНУТИ' можна писати лише у функції")
+                self.fail("'ПОВЕРНИ' можна писати лише у функції")
             self.advance()
             expr = None
             if not self.opens_block() and not self.at(*BLOCK_ENDS):
                 expr = self.expr()
             return ReturnNode(expr, pos_start, self.tok.pos_start.copy())
 
-        if self.at("ПРОДОВЖИТИ", "ЗУПИНИТИ") and not self.in_loop:
+        if self.at("ДАЛІ", "ПЕРЕРВИ") and not self.in_loop:
             self.fail(f"'{self.tok.value}' можна писати лише в циклі")
 
-        if self.at("ПРОДОВЖИТИ"):
+        if self.at("ДАЛІ"):
             self.advance()
             return ContinueNode(pos_start, self.tok.pos_start.copy())
 
-        if self.at("ЗУПИНИТИ"):
+        if self.at("ПЕРЕРВИ"):
             self.advance()
             return BreakNode(pos_start, self.tok.pos_start.copy())
 
@@ -182,7 +191,7 @@ class Parser:
             self.expect(TT_EQ, "'='")
             return VarAssignNode(var_name, self.expr())
 
-        return self.bin_op(self.comp_expr, ((TT_KEYWORD, "ТАКОЖ"), (TT_KEYWORD, "АБО")))
+        return self.bin_op(self.comp_expr, ((TT_KEYWORD, "ТА"), (TT_KEYWORD, "АБО")))
 
     def comp_expr(self):
         if self.at("НЕ"):
@@ -235,6 +244,8 @@ class Parser:
             return NumberNode(self.advance())
         if tok.type == TT_STRING:
             return StringNode(self.advance())
+        if self.at("ПРАВДА", "НЕПРАВДА", "НІЧОГО"):
+            return ConstantNode(self.advance())
         if tok.type == TT_IDENTIFIER:
             return VarAccessNode(self.advance())
         if tok.type == TT_LPAREN:
@@ -271,7 +282,7 @@ class Parser:
                 cases.append((condition, self.statement()))
                 if block:
                     self.skip_newlines()
-            if not self.at("ІНАКШЕ_ЯКЩО"):
+            if not self.at("А_ЯКЩО"):
                 break
             self.advance()
 
