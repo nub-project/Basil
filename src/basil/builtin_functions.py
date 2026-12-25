@@ -1,6 +1,6 @@
 import random
 
-from .errors import RTError
+from .errors import EndOfInputError, RTError
 from .values import (
     NOTHING,
     BaseFunction,
@@ -44,7 +44,17 @@ class BuiltInFunction(BaseFunction):
     execute_str.arg_names = ["value"]
 
     def execute_input(self, exec_ctx):
-        text = input()
+        try:
+            text = input()
+        except EOFError:
+            return RTResult().failure(
+                EndOfInputError(
+                    self.pos_start,
+                    self.pos_end,
+                    "Введення закінчилося, читати більше нічого",
+                    exec_ctx,
+                )
+            )
         return RTResult().success(String(text))
 
     execute_input.arg_names = []
@@ -116,9 +126,12 @@ class BuiltInFunction(BaseFunction):
                 )
             )
 
+        if not isinstance(index.value, int):
+            return self.fail("Індекс має бути цілим числом", exec_ctx)
+
         try:
             element = list_.elements.pop(index.value)
-        except (IndexError, OverflowError, TypeError):
+        except (IndexError, OverflowError):
             return RTResult().failure(
                 RTError(
                     self.pos_start,

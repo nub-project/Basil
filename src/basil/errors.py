@@ -87,3 +87,7 @@ class RTError(Error):
             ctx = ctx.parent
 
         return "Відстеження викликів (найновіший виклик останній):\n" + result
+
+
+class EndOfInputError(RTError):
+    """The program asked for a line after the input ended."""

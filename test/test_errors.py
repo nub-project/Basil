@@ -1,8 +1,10 @@
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from .test_cli import basil
+from .test_cli import ROOT, basil
 
 
 class ErrorTestCase(unittest.TestCase):
@@ -107,6 +109,86 @@ class OperatorTest(ErrorTestCase):
     def test_a_range_too_large_for_a_fraction(self):
         source = "ДЛЯ і = 10 ^ 400 ДО 10 ^ 401 КРОК 0.5 ТОДІ і"
         self.assert_fails(source, "Число надто велике")
+
+
+class BuiltinTest(ErrorTestCase):
+    def test_wrong_number_of_arguments(self):
+        counts = {
+            "ДРУКУЙ": 1,
+            "ЗАПИТАЙ": 0,
+            "ЦІЛЕ": 1,
+            "ДІЙСНЕ": 1,
+            "РЯДОК": 1,
+            "ДОВЖИНА": 1,
+            "ДОДАЙ": 2,
+            "ВИЛУЧИ": 2,
+            "РОЗШИР": 2,
+            "ЧИ_ЧИСЛО": 1,
+            "ЧИ_РЯДОК": 1,
+            "ЧИ_СПИСОК": 1,
+            "ЧИ_ФУНКЦІЯ": 1,
+            "ВИПАДКОВЕ": 2,
+        }
+        for name, count in counts.items():
+            for given in {max(count - 1, 0), count + 1} - {count}:
+                with self.subTest(name=name, given=given):
+                    source = f"{name}({', '.join(['1'] * given)})"
+                    self.assert_fails(source, "занадто")
+
+    def test_wrong_arguments(self):
+        for source, details in (
+            ('ЦІЛЕ("а")', "не є числом"),
+            ("ЦІЛЕ([1])", "не є числом"),
+            ('ЦІЛЕ(ДІЙСНЕ("nan"))', "не є числом"),
+            ('ЦІЛЕ(ДІЙСНЕ("inf"))', "не є числом"),
+            ("ДІЙСНЕ(НІЧОГО)", "не є числом"),
+            ("ДІЙСНЕ(10 ^ 400)", "не є числом"),
+            ("ДОВЖИНА(1)", "списком або рядком"),
+            ("ДОДАЙ(1, 2)", "має бути списком"),
+            ('ВИЛУЧИ("а", 0)', "має бути списком"),
+            ('ВИЛУЧИ([1], "0")', "має бути числом"),
+            ("ВИЛУЧИ([1], 0.5)", "цілим числом"),
+            ("ВИЛУЧИ([1], 1)", "за межі"),
+            ("ВИЛУЧИ([1], 10 ^ 30)", "за межі"),
+            ("РОЗШИР(1, [])", "має бути списком"),
+            ("РОЗШИР([], 1)", "має бути списком"),
+            ("ВИПАДКОВЕ(1.5, 2)", "цілими числами"),
+            ('ВИПАДКОВЕ(1, "2")', "цілими числами"),
+            ("ВИПАДКОВЕ(2, 1)", "більша за верхню"),
+        ):
+            with self.subTest(source):
+                self.assert_fails(source, details)
+
+
+class EnvironmentTest(ErrorTestCase):
+    def test_end_of_input(self):
+        stderr = self.assert_fails(
+            "ЗАПИТАЙ()\nЗАПИТАЙ()", "Введення закінчилося", stdin="а\n"
+        )
+        self.assertIn("рядок 2", stderr)
+
+    def test_input_that_is_not_utf_8(self):
+        self.path.write_text("ДРУКУЙ(ДОВЖИНА(ЗАПИТАЙ()))", encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, ROOT / "tools" / "basil.py", self.path],
+            input="я\n".encode("cp1251"),
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual((result.returncode, result.stderr), (0, b""))
+
+    def test_the_reader_of_the_output_is_gone(self):
+        self.path.write_text("ПОКИ ПРАВДА ТОДІ ДРУКУЙ(1)", encoding="utf-8")
+        with subprocess.Popen(
+            [sys.executable, ROOT / "tools" / "basil.py", self.path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        ) as process:
+            process.stdout.readline()
+            process.stdout.close()
+            stderr = process.stderr.read()
+            self.assertEqual(process.wait(timeout=30), 1)
+        self.assertEqual(stderr, b"")
 
 
 if __name__ == "__main__":

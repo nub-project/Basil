@@ -2,7 +2,7 @@ import os
 import sys
 
 from . import __version__
-from .errors import UnclosedBlockError
+from .errors import EndOfInputError, UnclosedBlockError
 from .interpreter import Interpreter, parse
 from .nodes import FuncDefNode
 from .values import Nothing
@@ -59,6 +59,9 @@ def repl():
 def _execute(interpreter, program):
     for node in program.element_nodes:
         result = interpreter.run_node(node)
+        if isinstance(result.error, EndOfInputError):
+            # The session has no more input either, so it just ends.
+            raise EOFError
         if result.error:
             print(result.error.as_string(), file=sys.stderr)
             return
