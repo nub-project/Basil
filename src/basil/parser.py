@@ -159,6 +159,13 @@ class Parser:
             self.advance()
             return BreakNode(pos_start, self.tok.pos_start.copy())
 
+        if self.at("ЯКЩО"):
+            return self.if_statement()
+        if self.at("ДЛЯ"):
+            return self.for_statement()
+        if self.at("ПОКИ"):
+            return self.while_statement()
+
         return self.expr()
 
     def expr(self):
@@ -230,12 +237,8 @@ class Parser:
             return expr
         if tok.type == TT_LSQUARE:
             return self.list_expr()
-        if self.at("ЯКЩО"):
-            return self.if_expr()
-        if self.at("ДЛЯ"):
-            return self.for_expr()
-        if self.at("ПОКИ"):
-            return self.while_expr()
+        if self.at("ЯКЩО", "ДЛЯ", "ПОКИ"):
+            self.fail(f"'{tok.value}' є оператором і не має значення")
         if self.at("ФУНКЦІЯ"):
             return self.func_def()
 
@@ -246,7 +249,7 @@ class Parser:
         elements, end = self.comma_separated(self.expr, TT_RSQUARE, "]")
         return ListNode(elements, pos_start, end.pos_end.copy())
 
-    def if_expr(self):
+    def if_statement(self):
         opener = self.advance()
         cases = []
         block = False
@@ -256,37 +259,37 @@ class Parser:
             self.expect_keyword("ТОДІ")
             if self.opens_block():
                 block = True
-                cases.append((condition, self.statements(), True))
+                cases.append((condition, self.statements()))
             else:
-                cases.append((condition, self.statement(), False))
+                cases.append((condition, self.statement()))
                 if block:
                     self.skip_newlines()
             if not self.at("ІНАКШЕ_ЯКЩО"):
                 break
             self.advance()
 
-        else_case = None
+        else_body = None
         if self.at("ІНАКШЕ"):
             self.advance()
             if not self.opens_block():
                 # An inline ІНАКШЕ ends the whole ЯКЩО, so no КІНЕЦЬ follows.
-                return IfNode(cases, (self.statement(), False))
+                return IfNode(cases, self.statement())
             block = True
-            else_case = (self.statements(), True)
+            else_body = self.statements()
 
         if block:
             self.close(opener)
-        return IfNode(cases, else_case)
+        return IfNode(cases, else_body)
 
     def loop_body(self, opener):
         self.expect_keyword("ТОДІ")
         if not self.opens_block():
-            return self.statement(), False
+            return self.statement()
         body = self.statements()
         self.close(opener)
-        return body, True
+        return body
 
-    def for_expr(self):
+    def for_statement(self):
         opener = self.advance()
         var_name = self.name()
         self.expect(TT_EQ, "'='")
@@ -298,14 +301,13 @@ class Parser:
             self.advance()
             step_value = self.expr()
 
-        body, block = self.loop_body(opener)
-        return ForNode(var_name, start_value, end_value, step_value, body, block)
+        body = self.loop_body(opener)
+        return ForNode(var_name, start_value, end_value, step_value, body)
 
-    def while_expr(self):
+    def while_statement(self):
         opener = self.advance()
         condition = self.expr()
-        body, block = self.loop_body(opener)
-        return WhileNode(condition, body, block)
+        return WhileNode(condition, self.loop_body(opener))
 
     def func_def(self):
         opener = self.advance()

@@ -48,6 +48,18 @@ class RealErrorTest(SyntaxErrorTestCase):
                 self.assert_error(source, line, column, details)
 
 
+class StatementTest(SyntaxErrorTestCase):
+    def test_conditions_and_loops_have_no_value(self):
+        for keyword, source in (
+            ("ЯКЩО", "ЗМІННА х = ЯКЩО 1 ТОДІ 2"),
+            ("ДЛЯ", "ЗМІННА х = ДЛЯ і = 0 ДО 2 ТОДІ і"),
+            ("ПОКИ", "ЗМІННА х = ПОКИ 0 ТОДІ 1"),
+        ):
+            with self.subTest(keyword):
+                details = f"'{keyword}' є оператором і не має значення"
+                self.assert_error(source, 1, 12, details)
+
+
 class BlockTest(SyntaxErrorTestCase):
     def test_unclosed_blocks_point_at_their_start(self):
         for keyword, header in (

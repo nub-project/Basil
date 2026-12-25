@@ -3,16 +3,7 @@ import sys
 
 from . import __version__
 from .interpreter import Interpreter, parse
-from .nodes import (
-    BreakNode,
-    ContinueNode,
-    ForNode,
-    FuncDefNode,
-    IfNode,
-    ReturnNode,
-    VarAssignNode,
-    WhileNode,
-)
+from .nodes import FuncDefNode, VarAssignNode
 from .values import Nothing
 
 try:
@@ -22,15 +13,6 @@ except ImportError:
 
 PROMPT = "БАЗА >> "
 NAME = "<інтерактивний режим>"
-STATEMENTS = (
-    BreakNode,
-    ContinueNode,
-    ForNode,
-    IfNode,
-    ReturnNode,
-    VarAssignNode,
-    WhileNode,
-)
 HELP = """\
 ДОПОМОГА   показати цю довідку
 ВЕРСІЯ     показати версію
@@ -78,4 +60,4 @@ def _execute(interpreter, line):
 def _echoed(node):
     if isinstance(node, FuncDefNode):
         return node.var_name_tok is None
-    return not isinstance(node, STATEMENTS)
+    return not isinstance(node, VarAssignNode)
