@@ -67,4 +67,7 @@ def _execute(interpreter, program):
             return
         declares = isinstance(node, FuncDefNode) and node.var_name_tok
         if not declares and not isinstance(result.value, Nothing):
-            print(repr(result.value))
+            try:
+                print(repr(result.value))
+            except RecursionError:
+                print("Список надто глибокий, щоб його показати", file=sys.stderr)

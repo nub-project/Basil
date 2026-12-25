@@ -135,6 +135,11 @@ class Parser:
                 self.fail(STRAY[self.tok.value])
         except _Failure as failure:
             return None, failure.error
+        except RecursionError:
+            tok = self.tok
+            return None, InvalidSyntaxError(
+                tok.pos_start, tok.pos_end, "Надто глибока вкладеність"
+            )
         return program, None
 
     def statements(self, top=False):

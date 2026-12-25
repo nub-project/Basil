@@ -191,5 +191,81 @@ class EnvironmentTest(ErrorTestCase):
         self.assertEqual(stderr, b"")
 
 
+# Each call of it nests a condition, a loop and an expression.
+COUNT_DOWN = """
+ФУНКЦІЯ вниз(н)
+    ЯКЩО н > 0 ТОДІ
+        ДЛЯ і = 0 ДО 1 ТОДІ
+            ЯКЩО і == 0 ТОДІ
+                ПОВЕРНИ [1 + вниз(н - 1) * 1][0]
+            КІНЕЦЬ
+        КІНЕЦЬ
+    КІНЕЦЬ
+    ПОВЕРНИ 0
+КІНЕЦЬ
+"""
+# A list nested far deeper than the recursion limit of Python.
+DEEP_LIST = """
+ЗМІННА а = []
+ЗМІННА б = []
+ДЛЯ і = 0 ДО 200000 ТОДІ
+    а = [а]
+    б = [б]
+КІНЕЦЬ
+"""
+
+
+class RecursionTest(ErrorTestCase):
+    def test_a_thousand_calls(self):
+        self.assert_prints(COUNT_DOWN + "ДРУКУЙ(вниз(1000))", "1000")
+
+    def test_endless_recursion(self):
+        for source in ("ФУНКЦІЯ ф() -> ф()\nф()", "ФУНКЦІЯ ф(х) -> 1 + ф(х)\nф(1)"):
+            with self.subTest(source):
+                stderr = self.assert_fails(source, "Надто глибока рекурсія")
+                self.assertIn("пропущено викликів", stderr)
+                self.assertLess(len(stderr.splitlines()), 40)
+
+    def test_deeply_nested_source(self):
+        source = "ДРУКУЙ(" + "(" * 100_000 + "1" + ")" * 100_000 + ")"
+        self.assert_fails(source, "Надто глибока вкладеність")
+        self.assert_fails("1" + " + 1" * 200_000, "Надто глибока")
+
+    def test_deeply_nested_lists(self):
+        for use in ("ДРУКУЙ(а)", "а == б", "РЯДОК(а)", "ПЕРЕКОНАЙСЯ 0, а"):
+            with self.subTest(use):
+                self.assert_fails(DEEP_LIST + use, "Надто глибока")
+        result = basil(stdin=DEEP_LIST.replace("\n", "\n", 1) + "а\n7\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("надто глибокий", result.stderr)
+        self.assertNotIn("Traceback (most recent call last)", result.stderr)
+
+    def test_a_list_inside_itself(self):
+        source = "ЗМІННА с = [1]\nДОДАЙ(с, с)\nДРУКУЙ(с)\nДРУКУЙ(РЯДОК(с))"
+        self.assert_prints(source, "1, 1, …", "1, 1, …")
+        source = "ЗМІННА а = []\nДОДАЙ(а, а)\nЗМІННА б = []\nДОДАЙ(б, б)\nа == б"
+        self.assert_fails(source, "Надто глибока")
+
+
+class ReturnTest(ErrorTestCase):
+    def test_a_function_without_return_gives_nothing(self):
+        source = "ФУНКЦІЯ ф()\n 5\nКІНЕЦЬ\nДРУКУЙ(ф())\nДРУКУЙ(ф() == НІЧОГО)"
+        self.assert_prints(source, "НІЧОГО", "ПРАВДА")
+
+    def test_zero_is_returned_and_stops_the_function(self):
+        for value in ("0", "0.0", "НЕПРАВДА", '""', "[]", "НІЧОГО"):
+            with self.subTest(value):
+                source = f"""
+ФУНКЦІЯ ф()
+    ДЛЯ і = 0 ДО 3 ТОДІ
+        ПОКИ ПРАВДА ТОДІ ПОВЕРНИ {value}
+    КІНЕЦЬ
+    ДРУКУЙ("далі")
+КІНЕЦЬ
+ПЕРЕКОНАЙСЯ ф() == {value}
+"""
+                self.assert_prints(source)
+
+
 if __name__ == "__main__":
     unittest.main()

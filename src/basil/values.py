@@ -1,5 +1,6 @@
 import copy
 import math
+import reprlib
 
 from .errors import RTError
 
@@ -253,9 +254,11 @@ class List(Value):
     def is_true(self):
         return len(self.elements) > 0
 
+    @reprlib.recursive_repr("…")
     def __str__(self):
         return ", ".join([str(x) for x in self.elements])
 
+    @reprlib.recursive_repr("[…]")
     def __repr__(self):
         return f"[{', '.join([repr(x) for x in self.elements])}]"
 
@@ -325,6 +328,7 @@ class Context:
         self.display_name = display_name
         self.parent = parent
         self.parent_entry_pos = parent_entry_pos
+        self.depth = parent.depth + 1 if parent else 0
         self.symbol_table = None
 
 

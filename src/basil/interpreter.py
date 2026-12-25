@@ -46,7 +46,12 @@ ORDERINGS = {
 LIMITS = {
     OverflowError: "Число надто велике",
     MemoryError: "Недостатньо пам'яті",
+    RecursionError: "Надто глибока рекурсія чи вкладеність",
 }
+
+# Nested calls of Basil functions; each takes a few dozen frames of Python.
+MAX_DEPTH = 2000
+sys.setrecursionlimit(100_000)
 
 # Numbers are as long as the program makes them.
 sys.set_int_max_str_digits(0)
@@ -62,6 +67,15 @@ class Function(BaseFunction):
     def execute(self, args, interpreter):
         res = RTResult()
         exec_ctx = self.generate_new_context()
+        if exec_ctx.depth > MAX_DEPTH:
+            return res.failure(
+                RTError(
+                    self.pos_start,
+                    self.pos_end,
+                    f"Надто глибока рекурсія: понад {MAX_DEPTH} вкладених викликів",
+                    self.context,
+                )
+            )
 
         res.register(self.check_and_populate_args(self.arg_names, args, exec_ctx))
         if res.should_return():
