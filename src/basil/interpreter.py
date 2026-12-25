@@ -13,10 +13,13 @@ from .lexer import (
     TT_MINUS,
     TT_MUL,
     TT_NE,
+    TT_NEWLINE,
     TT_PLUS,
     TT_POW,
+    TT_EOF,
     Lexer,
 )
+from .nodes import ListNode
 from .parser import Parser
 from .values import (
     BaseFunction,
@@ -72,14 +75,23 @@ class Interpreter:
         self.base_dir = ""
 
     def run_file(self, path):
-        with open(path, encoding="utf-8-sig") as file:
-            source = file.read()
+        return self.run_source(path, read_source(path))
+
+    def run_source(self, path, source):
+        node, error = parse(path, source)
+        if error:
+            return error
 
         outer_dir, self.base_dir = self.base_dir, os.path.dirname(path)
         try:
-            return run(path, source, self)[1]
+            return self.run_node(node).error
         finally:
             self.base_dir = outer_dir
+
+    def run_node(self, node):
+        context = Context("<програма>")
+        context.symbol_table = global_symbol_table
+        return self.visit(node, context)
 
     def visit(self, node, context):
         method_name = f"visit_{type(node).__name__}"
@@ -402,19 +414,18 @@ global_symbol_table.set("ЗАПУСК", BuiltInFunction.run)
 global_symbol_table.set("ОТРИМАТИ", BuiltInFunction.get)
 
 
-def run(fn, text, interpreter):
-    lexer = Lexer(fn, text)
-    tokens, error = lexer.make_tokens()
+def read_source(path):
+    with open(path, encoding="utf-8-sig") as file:
+        return file.read()
+
+
+def parse(fn, text):
+    tokens, error = Lexer(fn, text).make_tokens()
     if error:
         return None, error
 
-    parser = Parser(tokens)
-    ast = parser.parse()
-    if ast.error:
-        return None, ast.error
+    if all(token.type in (TT_NEWLINE, TT_EOF) for token in tokens):
+        return ListNode([], tokens[0].pos_start, tokens[-1].pos_end), None
 
-    context = Context("<програма>")
-    context.symbol_table = global_symbol_table
-    result = interpreter.visit(ast.node, context)
-
-    return result.value, result.error
+    ast = Parser(tokens).parse()
+    return ast.node, ast.error
