@@ -231,7 +231,7 @@ class Number(Value):
         return Number(1 if self.value == 0 else 0).set_context(self.context), None
 
     def copy(self):
-        copy = Number(self.value)
+        copy = type(self)(self.value)
         copy.set_pos(self.pos_start, self.pos_end)
         copy.set_context(self.context)
         return copy
@@ -246,7 +246,11 @@ class Number(Value):
         return str(self.value)
 
 
-Number.null = Number(0)
+class Nothing(Number):
+    """Still a zero to programs, but the interactive mode does not echo it."""
+
+
+Number.null = Nothing(0)
 Number.false = Number(0)
 Number.true = Number(1)
 Number.math_PI = Number(math.pi)
