@@ -61,7 +61,7 @@ class _Failure(Exception):
 def _describe(tok):
     if tok.type == TT_EOF:
         return "кінець програми"
-    if tok.value == "\n":
+    if tok.type == TT_NEWLINE and tok.value == "\n":
         return "кінець рядка"
     return f"'{tok.pos_start.ftxt[tok.pos_start.idx : tok.pos_end.idx]}'"
 
