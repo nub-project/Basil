@@ -1,7 +1,7 @@
 import os
 import sys
 import base
-import based
+import basil
 import readline
 import shell_commands as sc
 
@@ -87,7 +87,7 @@ def process_command():
         if text.strip() == "":
             continue
 
-        result, error = based.run('Командний рядок Based', text)
+        result, error = basil.run('Командний рядок Basil', text)
 
         if error:
             print(error.as_string())
@@ -109,7 +109,7 @@ def main():
 	elif argc == 2:
 		file_to_run = sys.argv[1]
 		run_command = 'ЗАПУСК("' + file_to_run + '")'
-		result, error = based.run(file_to_run, run_command)
+		result, error = basil.run(file_to_run, run_command)
 		if error:
 		    print(error.as_string())
 		elif result:
@@ -120,7 +120,7 @@ def main():
 	# Занадто багато параметрів при запуску
 	else:
 		print("ПОМИЛКА: Занадто багато параметрів.")
-		print("usage: based [шлях_до_файлу.based]")
+		print("usage: basil [шлях_до_файлу.basil]")
 		print("Для використання коду, виконуйте його у інтерпретаторі або запускайте скрипт з одним параметром (шлях до файлу)")
 
 # Запуск функції main при старті програми
