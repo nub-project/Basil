@@ -134,7 +134,7 @@ class BuiltInFunction(BaseFunction):
 
         try:
             element = list_.elements.pop(index.value)
-        except (IndexError, TypeError):
+        except (IndexError, OverflowError, TypeError):
             return RTResult().failure(
                 RTError(
                     self.pos_start,

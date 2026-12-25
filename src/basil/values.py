@@ -301,7 +301,7 @@ class List(Value):
             try:
                 new_list.elements.pop(other.value)
                 return new_list, None
-            except (IndexError, TypeError):
+            except (IndexError, OverflowError, TypeError):
                 return None, RTError(
                     other.pos_start,
                     other.pos_end,

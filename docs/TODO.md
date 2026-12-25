@@ -2,7 +2,7 @@
 
 ## refactor: python package
 
-- [ ] refactor: move the interpreter into a basil package
+- [x] refactor: move the interpreter into a basil package
   - Do: `src/basil/` (`__init__.py` з `__version__ = "3.0.0.dev0"`, `__main__.py`, окремі модулі для лексера, вузлів, парсера, значень, вбудованих функцій, інтерпретатора, помилок), `tools/basil.py`, як в `../Udav`. PEP 8. Файли читати в UTF-8 (BOM дозволено). `test/п_*.basil` перетворити на `test/run/<зрозуміла_назва>.basil` з `.expected` і `.stdin`; `test/test_run.py` запускає кожну підпроцесом; `test/__init__.py` обов'язковий, інакше `test` знаходиться у стандартній бібліотеці. Мову не змінювати; виправляти лише те, без чого програми не запускаються.
   - Done when: усі приклади проходять на Windows, старих `src/*.py` немає.
   - Check: `python -m unittest test.test_run`
