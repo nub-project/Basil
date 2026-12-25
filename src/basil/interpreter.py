@@ -354,32 +354,37 @@ class Interpreter:
         else:
             step_value = Number(1)
 
-        i = start_value.value
+        numbers = _count(start_value.value, end_value.value, step_value.value)
+        return self.for_each(node, numbers, context)
 
-        if step_value.value >= 0:
+    def visit_ForEachNode(self, node, context):
+        res = RTResult()
+        iterable = res.register(self.visit(node.iterable_node, context))
+        if res.should_return():
+            return res
 
-            def condition():
-                return i < end_value.value
+        items = _items(iterable)
+        if items is None:
+            return res.failure(
+                RTError(
+                    node.iterable_node.pos_start,
+                    node.iterable_node.pos_end,
+                    "Перебирати можна лише список або рядок",
+                    context,
+                )
+            )
+        return self.for_each(node, map(_item, items), context)
 
-        else:
+    def for_each(self, node, values, context):
+        res = RTResult()
 
-            def condition():
-                return i > end_value.value
-
-        while condition():
-            context.symbol_table.set(node.var_name_tok.value, Number(i))
-            i += step_value.value
-
+        for value in values:
+            context.symbol_table.set(node.var_name_tok.value, value)
             res.register(self.visit(node.body_node, context))
-            if (
-                res.should_return()
-                and not res.loop_should_continue
-                and not res.loop_should_break
-            ):
-                return res
-
             if res.loop_should_break:
                 break
+            if res.error or res.func_return_value:
+                return res
 
         return res.success(NOTHING)
 
@@ -476,6 +481,13 @@ builtins = SymbolTable()
 builtins.set(PI, Number.math_PI)
 for name in FUNCTIONS:
     builtins.set(name, BuiltInFunction(name))
+
+
+def _count(start, end, step):
+    i = start
+    while i < end if step >= 0 else i > end:
+        yield Number(i)
+        i += step
 
 
 def _items(value):

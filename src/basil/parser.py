@@ -33,6 +33,7 @@ from .nodes import (
     CallNode,
     ConstantNode,
     ContinueNode,
+    ForEachNode,
     ForNode,
     FuncDefNode,
     IfNode,
@@ -330,7 +331,11 @@ class Parser:
     def for_statement(self):
         opener = self.advance()
         var_name = self.name()
-        self.expect(TT_EQ, "'='")
+        if self.at("СЕРЕД"):
+            self.advance()
+            iterable = self.expr()
+            return ForEachNode(var_name, iterable, self.loop_body(opener))
+        self.expect(TT_EQ, "'=' або 'СЕРЕД'")
         start_value = self.expr()
         self.expect_keyword("ДО")
         end_value = self.expr()

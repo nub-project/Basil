@@ -51,3 +51,76 @@ class IndexTest(WordsTestCase):
 
     def test_there_is_no_assignment_by_index(self):
         self.assert_fails("ЗМІННА с = [1]\nс[0] = 2", "а не '='")
+
+
+class ForEachTest(WordsTestCase):
+    def test_elements_of_a_list_and_characters_of_a_string(self):
+        source = """
+ДЛЯ х СЕРЕД [1, "два", [3]] ТОДІ
+    ДРУКУЙ(х)
+КІНЕЦЬ
+ДЛЯ с СЕРЕД "аб" ТОДІ ДРУКУЙ(с + с)
+ДРУКУЙ(х)
+"""
+        self.assert_prints(source, "1", "два", "3", "аа", "бб", "3")
+
+    def test_nothing_to_go_through(self):
+        source = """
+ДЛЯ х СЕРЕД [] ТОДІ ДРУКУЙ(х)
+ДЛЯ х СЕРЕД "" ТОДІ ДРУКУЙ(х)
+ДРУКУЙ("кінець")
+"""
+        self.assert_prints(source, "кінець")
+
+    def test_only_lists_and_strings_can_be_gone_through(self):
+        for value in ("5", "НІЧОГО", "ДРУКУЙ"):
+            with self.subTest(value):
+                source = f"ДЛЯ х СЕРЕД {value} ТОДІ х"
+                self.assert_fails(source, "лише список або рядок")
+
+
+class LoopControlTest(WordsTestCase):
+    def test_break_and_continue_in_every_loop(self):
+        for header in (
+            "ДЛЯ х = 1 ДО 10 ТОДІ",
+            "ДЛЯ х СЕРЕД [1, 2, 3, 4, 5] ТОДІ",
+            'ДЛЯ с СЕРЕД "12345" ТОДІ\n ЗМІННА х = ЦІЛЕ(с)',
+            "ЗМІННА н = 0\nПОКИ н < 10 ТОДІ\n н = н + 1\n ЗМІННА х = н",
+        ):
+            with self.subTest(header):
+                source = f"""
+{header}
+    ЯКЩО х == 2 ТОДІ ДАЛІ
+    ЯКЩО х == 4 ТОДІ ПЕРЕРВИ
+    ДРУКУЙ(х)
+КІНЕЦЬ
+ДРУКУЙ("після")
+"""
+                self.assert_prints(source, "1", "3", "після")
+
+    def test_break_leaves_only_the_inner_loop(self):
+        source = """
+ДЛЯ а СЕРЕД "аб" ТОДІ
+    ДЛЯ б СЕРЕД [1, 2] ТОДІ
+        ЯКЩО б == 2 ТОДІ ПЕРЕРВИ
+        ДРУКУЙ(а + РЯДОК(б))
+    КІНЕЦЬ
+КІНЕЦЬ
+"""
+        self.assert_prints(source, "а1", "б1")
+
+    def test_return_leaves_the_loop_and_the_function(self):
+        source = """
+ФУНКЦІЯ перший(с)
+    ДЛЯ х СЕРЕД с ТОДІ ПОВЕРНИ х
+КІНЕЦЬ
+ДРУКУЙ(перший("юг"))
+"""
+        self.assert_prints(source, "ю")
+
+    def test_a_range_counts_both_ways(self):
+        source = """
+ДЛЯ і = 3 ДО 0 КРОК -1 ТОДІ ДРУКУЙ(і)
+ДЛЯ і = 0 ДО 1 КРОК 0.5 ТОДІ ДРУКУЙ(і)
+"""
+        self.assert_prints(source, "3", "2", "1", "0", "0.5")
