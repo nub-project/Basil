@@ -36,7 +36,7 @@
   - Do: SPEC, розділ "Змінні та область видимості".
   - Done when: тести покривають замикання, зміну зовнішньої змінної, присвоєння неоголошеній.
   - Check: `python -m unittest test.test_scope`
-- [ ] feat: add indexing and the for-each loop
+- [x] feat: add indexing and the for-each loop
   - Do: `х[і]` замість `список / індекс`, `ДЛЯ х СЕРЕД`, крок 0 є помилкою, `ПЕРЕКОНАЙСЯ`.
   - Done when: тести покривають списки, рядки, від'ємний і хибний індекс, `ПЕРЕРВИ`/`ДАЛІ` в обох циклах.
   - Check: `python -m unittest test.test_loops`
