@@ -128,7 +128,7 @@ class Lexer:
                 self.advance()
             elif self.current_char in DIGITS:
                 tokens.append(self.make_number())
-            elif self.current_char in LETTERS:
+            elif self.current_char in LETTERS + "_":
                 tokens.append(self.make_identifier())
             elif self.current_char == '"':
                 token, error = self.make_string()

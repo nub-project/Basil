@@ -57,6 +57,13 @@ class SeparatorTest(unittest.TestCase):
         )
 
 
+class NameTest(unittest.TestCase):
+    def test_underscore_and_digits(self):
+        self.assertEqual(
+            tokens("_х1 a_b"), [("IDENTIFIER", "_х1"), ("IDENTIFIER", "a_b")]
+        )
+
+
 class StringTest(unittest.TestCase):
     def test_escapes(self):
         self.assertEqual(
