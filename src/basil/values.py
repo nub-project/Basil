@@ -350,5 +350,12 @@ class SymbolTable:
     def set(self, name, value):
         self.symbols[name] = value
 
-    def remove(self, name):
-        del self.symbols[name]
+    def assign(self, name, value):
+        table = self
+        # The outermost table holds the built-ins, which only a declaration may shadow.
+        while table.parent:
+            if name in table.symbols:
+                table.set(name, value)
+                return True
+            table = table.parent
+        return False

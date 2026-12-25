@@ -4,7 +4,7 @@ import sys
 from . import __version__
 from .errors import UnclosedBlockError
 from .interpreter import Interpreter, parse
-from .nodes import FuncDefNode, VarAssignNode
+from .nodes import FuncDefNode
 from .values import Nothing
 
 try:
@@ -62,11 +62,6 @@ def _execute(interpreter, program):
         if result.error:
             print(result.error.as_string(), file=sys.stderr)
             return
-        if _echoed(node) and not isinstance(result.value, Nothing):
+        declares = isinstance(node, FuncDefNode) and node.var_name_tok
+        if not declares and not isinstance(result.value, Nothing):
             print(repr(result.value))
-
-
-def _echoed(node):
-    if isinstance(node, FuncDefNode):
-        return node.var_name_tok is None
-    return not isinstance(node, VarAssignNode)

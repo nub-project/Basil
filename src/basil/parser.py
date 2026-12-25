@@ -39,6 +39,7 @@ from .nodes import (
     ImportNode,
     ListNode,
     NumberNode,
+    ReassignNode,
     ReturnNode,
     StringNode,
     UnaryOpNode,
@@ -182,16 +183,20 @@ class Parser:
             return self.for_statement()
         if self.at("ПОКИ"):
             return self.while_statement()
-
-        return self.expr()
-
-    def expr(self):
         if self.at("ЗМІННА"):
             self.advance()
             var_name = self.name()
             self.expect(TT_EQ, "'='")
             return VarAssignNode(var_name, self.expr())
+        # A name is never the last token: at least the end of the program follows.
+        if self.tok.type == TT_IDENTIFIER and self.tokens[self.idx + 1].type == TT_EQ:
+            var_name = self.advance()
+            self.advance()
+            return ReassignNode(var_name, self.expr())
 
+        return self.expr()
+
+    def expr(self):
         return self.bin_op(self.and_expr, ((TT_KEYWORD, "АБО"),))
 
     def and_expr(self):
@@ -262,7 +267,7 @@ class Parser:
             return expr
         if tok.type == TT_LSQUARE:
             return self.list_expr()
-        if self.at("ЯКЩО", "ДЛЯ", "ПОКИ"):
+        if self.at("ЗМІННА", "ЯКЩО", "ДЛЯ", "ПОКИ"):
             self.fail(f"'{tok.value}' є оператором і не має значення")
         if self.at("ФУНКЦІЯ"):
             return self.func_def()

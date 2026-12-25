@@ -203,7 +203,26 @@ class Interpreter:
             return res
 
         context.symbol_table.set(var_name, value)
-        return res.success(value)
+        return res.success(NOTHING)
+
+    def visit_ReassignNode(self, node, context):
+        res = RTResult()
+        name_tok = node.var_name_tok
+        value = res.register(self.visit(node.value_node, context))
+        if res.should_return():
+            return res
+
+        if not context.symbol_table.assign(name_tok.value, value):
+            return res.failure(
+                RTError(
+                    name_tok.pos_start,
+                    name_tok.pos_end,
+                    f"'{name_tok.value}' не оголошено: спершу напишіть "
+                    f"'ЗМІННА {name_tok.value} = …'",
+                    context,
+                )
+            )
+        return res.success(NOTHING)
 
     def visit_BinOpNode(self, node, context):
         res = RTResult()

@@ -1,3 +1,6 @@
+from src.basil.interpreter import parse
+
+from .test_cli import basil
 from .test_words import WordsTestCase, run
 
 
@@ -106,6 +109,83 @@ class DeclarationTest(WordsTestCase):
 ДРУКУЙ([а, б, в, і])
 """
         self.assert_prints(source, "1, 2, 3, 0")
+
+
+class AssignmentTest(WordsTestCase):
+    def test_a_function_changes_an_outer_variable(self):
+        source = """
+ЗМІННА х = 1
+ФУНКЦІЯ ф()
+    ФУНКЦІЯ г()
+        х = х + 1
+    КІНЕЦЬ
+    г()
+    г()
+КІНЕЦЬ
+ф()
+ДРУКУЙ(х)
+"""
+        self.assert_prints(source, "3")
+
+    def test_the_nearest_variable_is_changed(self):
+        source = """
+ЗМІННА х = 1
+ФУНКЦІЯ ф(х)
+    х = х + 1
+    ПОВЕРНИ х
+КІНЕЦЬ
+ДРУКУЙ(ф(5))
+ДРУКУЙ(х)
+ЯКЩО х ТОДІ х = 2
+ДРУКУЙ(х)
+"""
+        self.assert_prints(source, "6", "1", "2")
+
+    def test_a_closure_changes_its_variable(self):
+        source = """
+ФУНКЦІЯ лічильник()
+    ЗМІННА н = 0
+    ФУНКЦІЯ крок()
+        н = н + 1
+        ПОВЕРНИ н
+    КІНЕЦЬ
+    ПОВЕРНИ крок
+КІНЕЦЬ
+ЗМІННА перший = лічильник()
+ЗМІННА другий = лічильник()
+ДРУКУЙ(перший())
+ДРУКУЙ(перший())
+ДРУКУЙ(другий())
+"""
+        self.assert_prints(source, "1", "2", "1")
+
+    def test_an_undeclared_name_cannot_be_assigned(self):
+        for source in ("х = 1", "ФУНКЦІЯ ф()\n х = 1\nКІНЕЦЬ\nф()"):
+            with self.subTest(source):
+                self.assert_fails(source, "'х' не оголошено")
+
+    def test_a_built_in_is_shadowed_only_by_a_declaration(self):
+        self.assert_fails("ДРУКУЙ = 5", "'ДРУКУЙ' не оголошено")
+        self.assert_fails("ПІ = 3", "'ПІ' не оголошено")
+        self.assert_prints("ЗМІННА ПІ = 3\nПІ = 4\nДРУКУЙ(ПІ)", "4")
+
+    def test_declaration_and_assignment_are_not_expressions(self):
+        for source in (
+            "ДРУКУЙ(ЗМІННА х = 1)",
+            "ДРУКУЙ(х = 1)",
+            "ЗМІННА а = ЗМІННА б = 1",
+            "а = б = 1",
+            "(х = 1)",
+            "ФУНКЦІЯ() -> х = 1",
+        ):
+            with self.subTest(source):
+                self.assertIsNotNone(parse("<тест>", source)[1])
+
+    def test_the_interactive_mode_prints_neither(self):
+        result = basil(stdin="ЗМІННА х = 1\nх = 5\nх\n")
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.stdout.count("5"), 1)
+        self.assertNotIn("1", result.stdout)
 
 
 if __name__ == "__main__":
