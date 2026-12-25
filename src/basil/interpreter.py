@@ -378,31 +378,28 @@ class Interpreter:
     def visit_ForNode(self, node, context):
         res = RTResult()
 
-        start_value = res.register(self.visit(node.start_value_node, context))
-        if res.should_return():
-            return res
-
-        end_value = res.register(self.visit(node.end_value_node, context))
-        if res.should_return():
-            return res
-
-        if node.step_value_node:
-            step_value = res.register(self.visit(node.step_value_node, context))
+        bounds = []
+        step_node = node.step_value_node
+        for bound_node in (node.start_value_node, node.end_value_node, step_node):
+            if not bound_node:
+                bounds.append(1)
+                continue
+            bound = res.register(self.visit(bound_node, context))
             if res.should_return():
                 return res
-            if step_value == Number(0):
-                return res.failure(
-                    RTError(
-                        node.step_value_node.pos_start,
-                        node.step_value_node.pos_end,
-                        "Крок циклу не може дорівнювати нулю",
-                        context,
-                    )
-                )
-        else:
-            step_value = Number(1)
 
-        numbers = _count(start_value.value, end_value.value, step_value.value)
+            details = None
+            if not isinstance(bound, Number):
+                details = "Межі та крок циклу мають бути числами"
+            elif bound_node is step_node and bound.value == 0:
+                details = "Крок циклу не може дорівнювати нулю"
+            if details:
+                return res.failure(
+                    RTError(bound_node.pos_start, bound_node.pos_end, details, context)
+                )
+            bounds.append(bound.value)
+
+        numbers = _count(*bounds)
         return self.for_each(node, numbers, context)
 
     def visit_ForEachNode(self, node, context):

@@ -97,6 +97,17 @@ class OperatorTest(ErrorTestCase):
         digits = "1" + "0" * 5000
         self.assert_prints(f"ДРУКУЙ(10 ^ 5000)\nДРУКУЙ({digits})", digits, digits)
 
+    def test_loop_bounds_that_are_not_numbers(self):
+        for value in ('"а"', "[1]", "НІЧОГО", "ДРУКУЙ"):
+            for header in (f"{value} ДО 3", f"0 ДО {value}", f"0 ДО 3 КРОК {value}"):
+                with self.subTest(header):
+                    source = f"ДЛЯ і = {header} ТОДІ і"
+                    self.assert_fails(source, "мають бути числами")
+
+    def test_a_range_too_large_for_a_fraction(self):
+        source = "ДЛЯ і = 10 ^ 400 ДО 10 ^ 401 КРОК 0.5 ТОДІ і"
+        self.assert_fails(source, "Число надто велике")
+
 
 if __name__ == "__main__":
     unittest.main()
