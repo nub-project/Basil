@@ -48,9 +48,18 @@ class ExpectedCharError(Error):
         super().__init__(pos_start, pos_end, "Очікуваний символ", details)
 
 
+class StringError(Error):
+    def __init__(self, pos_start, pos_end, details):
+        super().__init__(pos_start, pos_end, "Помилка в рядку", details)
+
+
 class InvalidSyntaxError(Error):
     def __init__(self, pos_start, pos_end, details=""):
         super().__init__(pos_start, pos_end, "Невірний синтаксис", details)
+
+
+class UnclosedBlockError(InvalidSyntaxError):
+    """The source ended inside a block, so more lines may still complete it."""
 
 
 class RTError(Error):

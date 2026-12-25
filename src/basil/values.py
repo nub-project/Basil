@@ -47,7 +47,6 @@ class RTResult:
         return self
 
     def should_return(self):
-        # Note: this will allow you to continue and break outside the current function
         return (
             self.error
             or self.func_return_value

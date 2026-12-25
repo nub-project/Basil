@@ -1,11 +1,12 @@
 import string
 
-from .errors import ExpectedCharError, IllegalCharError
+from .errors import ExpectedCharError, IllegalCharError, StringError
 
 DIGITS = "0123456789"
 UA_LETTERS = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
 LETTERS = string.ascii_letters + UA_LETTERS
 LETTERS_DIGITS = LETTERS + DIGITS
+ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\"}
 
 
 TT_INT = "INT"
@@ -32,6 +33,7 @@ TT_GTE = "GTE"
 TT_COMMA = "COMMA"
 TT_ARROW = "ARROW"
 TT_NEWLINE = "NEWLINE"
+TT_COMMENT = "COMMENT"
 TT_EOF = "EOF"
 
 KEYWORDS = [
@@ -102,8 +104,8 @@ class Position:
 class Lexer:
     def __init__(self, fn, text):
         self.fn = fn
-        self.text = text
-        self.pos = Position(-1, 0, -1, fn, text)
+        self.text = text.replace("\r\n", "\n")
+        self.pos = Position(-1, 0, -1, fn, self.text)
         self.current_char = None
         self.advance()
 
@@ -120,16 +122,19 @@ class Lexer:
             if self.current_char in " \t":
                 self.advance()
             elif self.current_char == "#":
-                self.skip_comment()
+                tokens.append(self.make_comment())
             elif self.current_char in ";\n":
-                tokens.append(Token(TT_NEWLINE, pos_start=self.pos))
+                tokens.append(Token(TT_NEWLINE, self.current_char, self.pos))
                 self.advance()
             elif self.current_char in DIGITS:
                 tokens.append(self.make_number())
-            elif self.current_char in LETTERS:
+            elif self.current_char in LETTERS + "_":
                 tokens.append(self.make_identifier())
             elif self.current_char == '"':
-                tokens.append(self.make_string())
+                token, error = self.make_string()
+                if error:
+                    return [], error
+                tokens.append(token)
             elif self.current_char == "+":
                 tokens.append(Token(TT_PLUS, pos_start=self.pos))
                 self.advance()
@@ -200,26 +205,26 @@ class Lexer:
     def make_string(self):
         string = ""
         pos_start = self.pos.copy()
-        escape_character = False
         self.advance()
 
-        escape_characters = {"n": "\n", "t": "\t"}
-
-        while self.current_char is not None and (
-            self.current_char != '"' or escape_character
-        ):
-            if escape_character:
-                string += escape_characters.get(self.current_char, self.current_char)
-            else:
-                if self.current_char == "\\":
-                    escape_character = True
-                else:
-                    string += self.current_char
+        while self.current_char != '"':
+            char = self.current_char
+            escape_start = self.pos.copy()
+            if char == "\\":
+                self.advance()
+            if self.current_char in (None, "\n"):
+                return None, StringError(pos_start, self.pos, "рядок не закрито лапкою")
+            if char == "\\":
+                if self.current_char not in ESCAPES:
+                    details = f"невідоме екранування '\\{self.current_char}'"
+                    self.advance()
+                    return None, StringError(escape_start, self.pos, details)
+                char = ESCAPES[self.current_char]
+            string += char
             self.advance()
-            escape_character = False
 
         self.advance()
-        return Token(TT_STRING, string, pos_start, self.pos)
+        return Token(TT_STRING, string, pos_start, self.pos), None
 
     def make_identifier(self):
         id_str = ""
@@ -289,10 +294,11 @@ class Lexer:
 
         return Token(tok_type, pos_start=pos_start, pos_end=self.pos)
 
-    def skip_comment(self):
-        self.advance()
+    def make_comment(self):
+        pos_start = self.pos.copy()
 
-        while self.current_char != "\n":
+        while self.current_char not in (None, "\n"):
             self.advance()
 
-        self.advance()
+        text = self.text[pos_start.idx : self.pos.idx]
+        return Token(TT_COMMENT, text, pos_start, self.pos)

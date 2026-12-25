@@ -1,4 +1,4 @@
-from .errors import InvalidSyntaxError
+from .errors import InvalidSyntaxError, UnclosedBlockError
 from .lexer import (
     TT_ARROW,
     TT_COMMA,
@@ -45,231 +45,153 @@ from .nodes import (
 )
 
 
-class ParseResult:
-    def __init__(self):
-        self.error = None
-        self.node = None
-        self.last_registered_advance_count = 0
-        self.advance_count = 0
-        self.to_reverse_count = 0
+BLOCK_ENDS = ("КІНЕЦЬ", "ІНАКШЕ_ЯКЩО", "ІНАКШЕ")
+STRAY = {
+    "КІНЕЦЬ": "'КІНЕЦЬ' без відкритого блоку",
+    "ІНАКШЕ_ЯКЩО": "'ІНАКШЕ_ЯКЩО' без відповідного 'ЯКЩО'",
+    "ІНАКШЕ": "'ІНАКШЕ' без відповідного 'ЯКЩО'",
+}
 
-    def register_advancement(self):
-        self.last_registered_advance_count = 1
-        self.advance_count += 1
 
-    def register(self, res):
-        self.last_registered_advance_count = res.advance_count
-        self.advance_count += res.advance_count
-        if res.error:
-            self.error = res.error
-        return res.node
+class _Failure(Exception):
+    def __init__(self, error):
+        self.error = error
 
-    def try_register(self, res):
-        if res.error:
-            self.to_reverse_count = res.advance_count
-            return None
-        return self.register(res)
 
-    def success(self, node):
-        self.node = node
-        return self
-
-    def failure(self, error):
-        if not self.error or self.last_registered_advance_count == 0:
-            self.error = error
-        return self
+def _describe(tok):
+    if tok.type == TT_EOF:
+        return "кінець програми"
+    if tok.type == TT_NEWLINE and tok.value == "\n":
+        return "кінець рядка"
+    return f"'{tok.pos_start.ftxt[tok.pos_start.idx : tok.pos_end.idx]}'"
 
 
 class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
-        self.tok_idx = -1
-        self.advance()
+        self.idx = 0
+        self.in_loop = False
+        self.in_function = False
+
+    @property
+    def tok(self):
+        return self.tokens[self.idx]
 
     def advance(self):
-        self.tok_idx += 1
-        self.update_current_tok()
-        return self.current_tok
+        tok = self.tok
+        if tok.type != TT_EOF:
+            self.idx += 1
+        return tok
 
-    def reverse(self, amount=1):
-        self.tok_idx -= amount
-        self.update_current_tok()
-        return self.current_tok
+    def at(self, *keywords):
+        return self.tok.type == TT_KEYWORD and self.tok.value in keywords
 
-    def update_current_tok(self):
-        if self.tok_idx >= 0 and self.tok_idx < len(self.tokens):
-            self.current_tok = self.tokens[self.tok_idx]
+    def fail(self, details, tok=None):
+        tok = tok or self.tok
+        raise _Failure(InvalidSyntaxError(tok.pos_start, tok.pos_end, details))
+
+    def unexpected(self, expected):
+        self.fail(f"Очікується {expected}, а не {_describe(self.tok)}")
+
+    def expect(self, type_, expected):
+        if self.tok.type != type_:
+            self.unexpected(expected)
+        return self.advance()
+
+    def expect_keyword(self, keyword):
+        if not self.at(keyword):
+            self.unexpected(f"'{keyword}'")
+        return self.advance()
+
+    def name(self):
+        return self.expect(TT_IDENTIFIER, "ім'я")
+
+    def skip_newlines(self):
+        while self.tok.type == TT_NEWLINE:
+            self.advance()
+
+    def opens_block(self):
+        return self.tok.type in (TT_NEWLINE, TT_EOF)
+
+    def close(self, opener):
+        if self.tok.type == TT_EOF:
+            details = f"Блок '{opener.value}' не закрито: очікується 'КІНЕЦЬ'"
+            raise _Failure(
+                UnclosedBlockError(opener.pos_start, opener.pos_end, details)
+            )
+        self.expect_keyword("КІНЕЦЬ")
 
     def parse(self):
-        res = self.statements()
-        if not res.error and self.current_tok.type != TT_EOF:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Токен не може з'являтися після попередніх токенів",
-                )
-            )
-        return res
+        try:
+            program = self.statements()
+            if self.tok.type != TT_EOF:
+                self.fail(STRAY[self.tok.value])
+        except _Failure as failure:
+            return None, failure.error
+        return program, None
 
     def statements(self):
-        res = ParseResult()
+        pos_start = self.tok.pos_start.copy()
         statements = []
-        pos_start = self.current_tok.pos_start.copy()
+        self.skip_newlines()
 
-        while self.current_tok.type == TT_NEWLINE:
-            res.register_advancement()
-            self.advance()
+        while self.tok.type != TT_EOF and not self.at(*BLOCK_ENDS):
+            statements.append(self.statement())
+            if not self.opens_block() and not self.at(*BLOCK_ENDS):
+                self.unexpected("новий рядок або ';'")
+            self.skip_newlines()
 
-        statement = res.register(self.statement())
-        if res.error:
-            return res
-        statements.append(statement)
-
-        more_statements = True
-
-        while True:
-            newline_count = 0
-            while self.current_tok.type == TT_NEWLINE:
-                res.register_advancement()
-                self.advance()
-                newline_count += 1
-            if newline_count == 0:
-                more_statements = False
-
-            if not more_statements:
-                break
-            statement = res.try_register(self.statement())
-            if not statement:
-                self.reverse(res.to_reverse_count)
-                more_statements = False
-                continue
-            statements.append(statement)
-
-        return res.success(
-            ListNode(statements, pos_start, self.current_tok.pos_end.copy())
-        )
+        return ListNode(statements, pos_start, self.tok.pos_end.copy())
 
     def statement(self):
-        res = ParseResult()
-        pos_start = self.current_tok.pos_start.copy()
+        pos_start = self.tok.pos_start.copy()
 
-        if self.current_tok.matches(TT_KEYWORD, "ПОВЕРНУТИ"):
-            res.register_advancement()
+        if self.at("ПОВЕРНУТИ"):
+            if not self.in_function:
+                self.fail("'ПОВЕРНУТИ' можна писати лише у функції")
             self.advance()
+            expr = None
+            if not self.opens_block() and not self.at(*BLOCK_ENDS):
+                expr = self.expr()
+            return ReturnNode(expr, pos_start, self.tok.pos_start.copy())
 
-            expr = res.try_register(self.expr())
-            if not expr:
-                self.reverse(res.to_reverse_count)
-            return res.success(
-                ReturnNode(expr, pos_start, self.current_tok.pos_start.copy())
-            )
+        if self.at("ПРОДОВЖИТИ", "ЗУПИНИТИ") and not self.in_loop:
+            self.fail(f"'{self.tok.value}' можна писати лише в циклі")
 
-        if self.current_tok.matches(TT_KEYWORD, "ПРОДОВЖУВАТИ"):
-            res.register_advancement()
+        if self.at("ПРОДОВЖИТИ"):
             self.advance()
-            return res.success(
-                ContinueNode(pos_start, self.current_tok.pos_start.copy())
-            )
+            return ContinueNode(pos_start, self.tok.pos_start.copy())
 
-        if self.current_tok.matches(TT_KEYWORD, "ЗУПИНИТИ"):
-            res.register_advancement()
+        if self.at("ЗУПИНИТИ"):
             self.advance()
-            return res.success(BreakNode(pos_start, self.current_tok.pos_start.copy()))
+            return BreakNode(pos_start, self.tok.pos_start.copy())
 
-        expr = res.register(self.expr())
-        if res.error:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ПОВЕРНУТИ', 'ПРОДОВЖУВАТИ', 'ЗУПИНИТИ', 'ЗМІННА', "
-                    "'ЯКЩО', 'ДЛЯ', 'ПОКИ', 'ФУНКЦІЯ', ЦІЛЕ, ДІЙСНЕ ідентифікатор, "
-                    "'+', '-', '(', '[' або 'НЕ'",
-                )
-            )
-        return res.success(expr)
+        if self.at("ЯКЩО"):
+            return self.if_statement()
+        if self.at("ДЛЯ"):
+            return self.for_statement()
+        if self.at("ПОКИ"):
+            return self.while_statement()
+
+        return self.expr()
 
     def expr(self):
-        res = ParseResult()
-
-        if self.current_tok.matches(TT_KEYWORD, "ЗМІННА"):
-            res.register_advancement()
+        if self.at("ЗМІННА"):
             self.advance()
+            var_name = self.name()
+            self.expect(TT_EQ, "'='")
+            return VarAssignNode(var_name, self.expr())
 
-            if self.current_tok.type != TT_IDENTIFIER:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ідентифікатор",
-                    )
-                )
-
-            var_name = self.current_tok
-            res.register_advancement()
-            self.advance()
-
-            if self.current_tok.type != TT_EQ:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується '='",
-                    )
-                )
-
-            res.register_advancement()
-            self.advance()
-            expr = res.register(self.expr())
-            if res.error:
-                return res
-            return res.success(VarAssignNode(var_name, expr))
-
-        node = res.register(
-            self.bin_op(self.comp_expr, ((TT_KEYWORD, "ТАКОЖ"), (TT_KEYWORD, "АБО")))
-        )
-
-        if res.error:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ЗМІННА', 'ЯКЩО', 'ДЛЯ', 'ПОКИ', 'ФУНКЦІЯ', ЦІЛЕ, "
-                    "ДІЙСНЕ, ідентифікатор, '+', '-', '(', '[' або 'НЕ'",
-                )
-            )
-
-        return res.success(node)
+        return self.bin_op(self.comp_expr, ((TT_KEYWORD, "ТАКОЖ"), (TT_KEYWORD, "АБО")))
 
     def comp_expr(self):
-        res = ParseResult()
+        if self.at("НЕ"):
+            op_tok = self.advance()
+            return UnaryOpNode(op_tok, self.comp_expr())
 
-        if self.current_tok.matches(TT_KEYWORD, "НЕ"):
-            op_tok = self.current_tok
-            res.register_advancement()
-            self.advance()
-
-            node = res.register(self.comp_expr())
-            if res.error:
-                return res
-            return res.success(UnaryOpNode(op_tok, node))
-
-        node = res.register(
-            self.bin_op(self.arith_expr, (TT_EE, TT_NE, TT_LT, TT_GT, TT_LTE, TT_GTE))
+        return self.bin_op(
+            self.arith_expr, (TT_EE, TT_NE, TT_LT, TT_GT, TT_LTE, TT_GTE)
         )
-
-        if res.error:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується ЦІЛЕ, ДІЙСНЕ, ідентифікатор, '+', '-', '(', '[', "
-                    "'ЯКЩО', 'ДЛЯ', 'ПОКИ', 'ФУНКЦІЯ' або 'НЕ'",
-                )
-            )
-
-        return res.success(node)
 
     def arith_expr(self):
         return self.bin_op(self.term, (TT_PLUS, TT_MINUS))
@@ -278,16 +200,9 @@ class Parser:
         return self.bin_op(self.factor, (TT_MUL, TT_DIV))
 
     def factor(self):
-        res = ParseResult()
-        tok = self.current_tok
-
-        if tok.type in (TT_PLUS, TT_MINUS):
-            res.register_advancement()
-            self.advance()
-            factor = res.register(self.factor())
-            if res.error:
-                return res
-            return res.success(UnaryOpNode(tok, factor))
+        if self.tok.type in (TT_PLUS, TT_MINUS):
+            op_tok = self.advance()
+            return UnaryOpNode(op_tok, self.factor())
 
         return self.power()
 
@@ -295,632 +210,139 @@ class Parser:
         return self.bin_op(self.call, (TT_POW,), self.factor)
 
     def call(self):
-        res = ParseResult()
-        atom = res.register(self.atom())
-        if res.error:
-            return res
+        node = self.atom()
 
-        if self.current_tok.type == TT_LPAREN:
-            res.register_advancement()
+        while self.tok.type == TT_LPAREN:
             self.advance()
-            arg_nodes = []
+            arg_nodes, _ = self.comma_separated(self.expr, TT_RPAREN, ")")
+            node = CallNode(node, arg_nodes)
 
-            if self.current_tok.type == TT_RPAREN:
-                res.register_advancement()
+        return node
+
+    def comma_separated(self, item, closing_type, closing):
+        items = []
+        if self.tok.type != closing_type:
+            items.append(item())
+            while self.tok.type == TT_COMMA:
                 self.advance()
-            else:
-                arg_nodes.append(res.register(self.expr()))
-                if res.error:
-                    return res.failure(
-                        InvalidSyntaxError(
-                            self.current_tok.pos_start,
-                            self.current_tok.pos_end,
-                            "Очікується ')', 'ЗМІННА', 'ЯКЩО', 'ДЛЯ', 'ПОКИ', "
-                            "'ФУНКЦІЯ', ЦІЛЕ, ДІЙСНЕ ідентифікатор, '+', '-', '(', "
-                            "'[' або 'НЕ'",
-                        )
-                    )
-
-                while self.current_tok.type == TT_COMMA:
-                    res.register_advancement()
-                    self.advance()
-
-                    arg_nodes.append(res.register(self.expr()))
-                    if res.error:
-                        return res
-
-                if self.current_tok.type != TT_RPAREN:
-                    return res.failure(
-                        InvalidSyntaxError(
-                            self.current_tok.pos_start,
-                            self.current_tok.pos_end,
-                            "Очікується ',' або ')'",
-                        )
-                    )
-
-                res.register_advancement()
-                self.advance()
-            return res.success(CallNode(atom, arg_nodes))
-        return res.success(atom)
+                items.append(item())
+        return items, self.expect(closing_type, f"',' або '{closing}'")
 
     def atom(self):
-        res = ParseResult()
-        tok = self.current_tok
+        tok = self.tok
 
         if tok.type in (TT_INT, TT_FLOAT):
-            res.register_advancement()
+            return NumberNode(self.advance())
+        if tok.type == TT_STRING:
+            return StringNode(self.advance())
+        if tok.type == TT_IDENTIFIER:
+            return VarAccessNode(self.advance())
+        if tok.type == TT_LPAREN:
             self.advance()
-            return res.success(NumberNode(tok))
+            expr = self.expr()
+            self.expect(TT_RPAREN, "')'")
+            return expr
+        if tok.type == TT_LSQUARE:
+            return self.list_expr()
+        if self.at("ЯКЩО", "ДЛЯ", "ПОКИ"):
+            self.fail(f"'{tok.value}' є оператором і не має значення")
+        if self.at("ФУНКЦІЯ"):
+            return self.func_def()
 
-        elif tok.type == TT_STRING:
-            res.register_advancement()
-            self.advance()
-            return res.success(StringNode(tok))
-
-        elif tok.type == TT_IDENTIFIER:
-            res.register_advancement()
-            self.advance()
-            return res.success(VarAccessNode(tok))
-
-        elif tok.type == TT_LPAREN:
-            res.register_advancement()
-            self.advance()
-            expr = res.register(self.expr())
-            if res.error:
-                return res
-            if self.current_tok.type == TT_RPAREN:
-                res.register_advancement()
-                self.advance()
-                return res.success(expr)
-            else:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ')'",
-                    )
-                )
-
-        elif tok.type == TT_LSQUARE:
-            list_expr = res.register(self.list_expr())
-            if res.error:
-                return res
-            return res.success(list_expr)
-
-        elif tok.matches(TT_KEYWORD, "ЯКЩО"):
-            if_expr = res.register(self.if_expr())
-            if res.error:
-                return res
-            return res.success(if_expr)
-
-        elif tok.matches(TT_KEYWORD, "ДЛЯ"):
-            for_expr = res.register(self.for_expr())
-            if res.error:
-                return res
-            return res.success(for_expr)
-
-        elif tok.matches(TT_KEYWORD, "ПОКИ"):
-            while_expr = res.register(self.while_expr())
-            if res.error:
-                return res
-            return res.success(while_expr)
-
-        elif tok.matches(TT_KEYWORD, "ФУНКЦІЯ"):
-            func_def = res.register(self.func_def())
-            if res.error:
-                return res
-            return res.success(func_def)
-
-        return res.failure(
-            InvalidSyntaxError(
-                tok.pos_start,
-                tok.pos_end,
-                "Очікується ЦІЛЕ, ДІЙСНЕ ідентифікатор, '+', '-', '(', '[', ЯКЩО', "
-                "'ДЛЯ', 'ПОКИ', 'ФУНКЦІЯ'",
-            )
-        )
+        self.unexpected("вираз")
 
     def list_expr(self):
-        res = ParseResult()
-        element_nodes = []
-        pos_start = self.current_tok.pos_start.copy()
+        pos_start = self.advance().pos_start.copy()
+        elements, end = self.comma_separated(self.expr, TT_RSQUARE, "]")
+        return ListNode(elements, pos_start, end.pos_end.copy())
 
-        if self.current_tok.type != TT_LSQUARE:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується '['",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type == TT_RSQUARE:
-            res.register_advancement()
-            self.advance()
-        else:
-            element_nodes.append(res.register(self.expr()))
-            if res.error:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ']', 'ЗМІННА', 'ЯКЩО', 'ДЛЯ', 'ПОКИ', 'ФУНКЦІЯ', "
-                        "ЦІЛЕ, ДІЙСНЕ ідентифікатор, '+', '-', '(', '[' або 'НЕ'",
-                    )
-                )
-
-            while self.current_tok.type == TT_COMMA:
-                res.register_advancement()
-                self.advance()
-
-                element_nodes.append(res.register(self.expr()))
-                if res.error:
-                    return res
-
-            if self.current_tok.type != TT_RSQUARE:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ',' або ']'",
-                    )
-                )
-
-            res.register_advancement()
-            self.advance()
-
-        return res.success(
-            ListNode(element_nodes, pos_start, self.current_tok.pos_end.copy())
-        )
-
-    def if_expr(self):
-        res = ParseResult()
-        all_cases = res.register(self.if_expr_cases("ЯКЩО"))
-        if res.error:
-            return res
-        cases, else_case = all_cases
-        return res.success(IfNode(cases, else_case))
-
-    def if_expr_b(self):
-        return self.if_expr_cases("ІНАКШЕ_ЯКЩО")
-
-    def if_expr_c(self):
-        res = ParseResult()
-        else_case = None
-
-        if self.current_tok.matches(TT_KEYWORD, "ІНАКШЕ"):
-            res.register_advancement()
-            self.advance()
-
-            if self.current_tok.type == TT_NEWLINE:
-                res.register_advancement()
-                self.advance()
-
-                statements = res.register(self.statements())
-                if res.error:
-                    return res
-                else_case = (statements, True)
-
-                if self.current_tok.matches(TT_KEYWORD, "КІНЕЦЬ"):
-                    res.register_advancement()
-                    self.advance()
-                else:
-                    return res.failure(
-                        InvalidSyntaxError(
-                            self.current_tok.pos_start,
-                            self.current_tok.pos_end,
-                            "Очікується 'КІНЕЦЬ'",
-                        )
-                    )
-            else:
-                expr = res.register(self.statement())
-                if res.error:
-                    return res
-                else_case = (expr, False)
-
-        return res.success(else_case)
-
-    def if_expr_b_or_c(self):
-        res = ParseResult()
-        cases, else_case = [], None
-
-        if self.current_tok.matches(TT_KEYWORD, "ІНАКШЕ_ЯКЩО"):
-            all_cases = res.register(self.if_expr_b())
-            if res.error:
-                return res
-            cases, else_case = all_cases
-        else:
-            else_case = res.register(self.if_expr_c())
-            if res.error:
-                return res
-
-        return res.success((cases, else_case))
-
-    def if_expr_cases(self, case_keyword):
-        res = ParseResult()
+    def if_statement(self):
+        opener = self.advance()
         cases = []
-        else_case = None
+        block = False
 
-        if not self.current_tok.matches(TT_KEYWORD, case_keyword):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    f"Очікується '{case_keyword}'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        condition = res.register(self.expr())
-        if res.error:
-            return res
-
-        if not self.current_tok.matches(TT_KEYWORD, "ТОДІ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ТОДІ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type == TT_NEWLINE:
-            res.register_advancement()
-            self.advance()
-
-            statements = res.register(self.statements())
-            if res.error:
-                return res
-            cases.append((condition, statements, True))
-
-            if self.current_tok.matches(TT_KEYWORD, "КІНЕЦЬ"):
-                res.register_advancement()
-                self.advance()
+        while True:
+            condition = self.expr()
+            self.expect_keyword("ТОДІ")
+            if self.opens_block():
+                block = True
+                cases.append((condition, self.statements()))
             else:
-                all_cases = res.register(self.if_expr_b_or_c())
-                if res.error:
-                    return res
-                new_cases, else_case = all_cases
-                cases.extend(new_cases)
+                cases.append((condition, self.statement()))
+                if block:
+                    self.skip_newlines()
+            if not self.at("ІНАКШЕ_ЯКЩО"):
+                break
+            self.advance()
+
+        else_body = None
+        if self.at("ІНАКШЕ"):
+            self.advance()
+            if not self.opens_block():
+                # An inline ІНАКШЕ ends the whole ЯКЩО, so no КІНЕЦЬ follows.
+                return IfNode(cases, self.statement())
+            block = True
+            else_body = self.statements()
+
+        if block:
+            self.close(opener)
+        return IfNode(cases, else_body)
+
+    def loop_body(self, opener):
+        self.expect_keyword("ТОДІ")
+        outer, self.in_loop = self.in_loop, True
+        if self.opens_block():
+            body = self.statements()
+            self.close(opener)
         else:
-            expr = res.register(self.statement())
-            if res.error:
-                return res
-            cases.append((condition, expr, False))
+            body = self.statement()
+        self.in_loop = outer
+        return body
 
-            all_cases = res.register(self.if_expr_b_or_c())
-            if res.error:
-                return res
-            new_cases, else_case = all_cases
-            cases.extend(new_cases)
-
-        return res.success((cases, else_case))
-
-    def for_expr(self):
-        res = ParseResult()
-
-        if not self.current_tok.matches(TT_KEYWORD, "ДЛЯ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ДЛЯ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type != TT_IDENTIFIER:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується ідентифікатор",
-                )
-            )
-
-        var_name = self.current_tok
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type != TT_EQ:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується '='",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        start_value = res.register(self.expr())
-        if res.error:
-            return res
-
-        if not self.current_tok.matches(TT_KEYWORD, "ДО"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ДО'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        end_value = res.register(self.expr())
-        if res.error:
-            return res
-
-        if self.current_tok.matches(TT_KEYWORD, "КРОК"):
-            res.register_advancement()
+    def for_statement(self):
+        opener = self.advance()
+        var_name = self.name()
+        self.expect(TT_EQ, "'='")
+        start_value = self.expr()
+        self.expect_keyword("ДО")
+        end_value = self.expr()
+        step_value = None
+        if self.at("КРОК"):
             self.advance()
+            step_value = self.expr()
 
-            step_value = res.register(self.expr())
-            if res.error:
-                return res
-        else:
-            step_value = None
+        body = self.loop_body(opener)
+        return ForNode(var_name, start_value, end_value, step_value, body)
 
-        if not self.current_tok.matches(TT_KEYWORD, "ТОДІ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ТОДІ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type == TT_NEWLINE:
-            res.register_advancement()
-            self.advance()
-
-            body = res.register(self.statements())
-            if res.error:
-                return res
-
-            if not self.current_tok.matches(TT_KEYWORD, "КІНЕЦЬ"):
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується 'КІНЕЦЬ'",
-                    )
-                )
-
-            res.register_advancement()
-            self.advance()
-
-            return res.success(
-                ForNode(var_name, start_value, end_value, step_value, body, True)
-            )
-
-        body = res.register(self.statement())
-        if res.error:
-            return res
-
-        return res.success(
-            ForNode(var_name, start_value, end_value, step_value, body, False)
-        )
-
-    def while_expr(self):
-        res = ParseResult()
-
-        if not self.current_tok.matches(TT_KEYWORD, "ПОКИ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ПОКИ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        condition = res.register(self.expr())
-        if res.error:
-            return res
-
-        if not self.current_tok.matches(TT_KEYWORD, "ТОДІ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ТОДІ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type == TT_NEWLINE:
-            res.register_advancement()
-            self.advance()
-
-            body = res.register(self.statements())
-            if res.error:
-                return res
-
-            if not self.current_tok.matches(TT_KEYWORD, "КІНЕЦЬ"):
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується 'КІНЕЦЬ'",
-                    )
-                )
-
-            res.register_advancement()
-            self.advance()
-
-            return res.success(WhileNode(condition, body, True))
-
-        body = res.register(self.statement())
-        if res.error:
-            return res
-
-        return res.success(WhileNode(condition, body, False))
+    def while_statement(self):
+        opener = self.advance()
+        condition = self.expr()
+        return WhileNode(condition, self.loop_body(opener))
 
     def func_def(self):
-        res = ParseResult()
+        opener = self.advance()
+        var_name_tok = self.advance() if self.tok.type == TT_IDENTIFIER else None
+        self.expect(TT_LPAREN, "'('" if var_name_tok else "ім'я функції або '('")
+        arg_name_toks, _ = self.comma_separated(self.name, TT_RPAREN, ")")
 
-        if not self.current_tok.matches(TT_KEYWORD, "ФУНКЦІЯ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'ФУНКЦІЯ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type == TT_IDENTIFIER:
-            var_name_tok = self.current_tok
-            res.register_advancement()
+        if self.tok.type == TT_ARROW:
             self.advance()
-            if self.current_tok.type != TT_LPAREN:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується '('",
-                    )
-                )
-        else:
-            var_name_tok = None
-            if self.current_tok.type != TT_LPAREN:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ідентифікатор або '('",
-                    )
-                )
+            return FuncDefNode(var_name_tok, arg_name_toks, self.expr(), True)
 
-        res.register_advancement()
-        self.advance()
-        arg_name_toks = []
-
-        if self.current_tok.type == TT_IDENTIFIER:
-            arg_name_toks.append(self.current_tok)
-            res.register_advancement()
-            self.advance()
-
-            while self.current_tok.type == TT_COMMA:
-                res.register_advancement()
-                self.advance()
-
-                if self.current_tok.type != TT_IDENTIFIER:
-                    return res.failure(
-                        InvalidSyntaxError(
-                            self.current_tok.pos_start,
-                            self.current_tok.pos_end,
-                            "Очікується ідентифікатор",
-                        )
-                    )
-
-                arg_name_toks.append(self.current_tok)
-                res.register_advancement()
-                self.advance()
-
-            if self.current_tok.type != TT_RPAREN:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ',' або ')'",
-                    )
-                )
-        else:
-            if self.current_tok.type != TT_RPAREN:
-                return res.failure(
-                    InvalidSyntaxError(
-                        self.current_tok.pos_start,
-                        self.current_tok.pos_end,
-                        "Очікується ідентифікатор або ')'",
-                    )
-                )
-
-        res.register_advancement()
-        self.advance()
-
-        if self.current_tok.type == TT_ARROW:
-            res.register_advancement()
-            self.advance()
-
-            body = res.register(self.expr())
-            if res.error:
-                return res
-
-            return res.success(FuncDefNode(var_name_tok, arg_name_toks, body, True))
-
-        if self.current_tok.type != TT_NEWLINE:
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується '->' або NEWLINE",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        body = res.register(self.statements())
-        if res.error:
-            return res
-
-        if not self.current_tok.matches(TT_KEYWORD, "КІНЕЦЬ"):
-            return res.failure(
-                InvalidSyntaxError(
-                    self.current_tok.pos_start,
-                    self.current_tok.pos_end,
-                    "Очікується 'КІНЕЦЬ'",
-                )
-            )
-
-        res.register_advancement()
-        self.advance()
-
-        return res.success(FuncDefNode(var_name_tok, arg_name_toks, body, False))
+        if not self.opens_block():
+            self.unexpected("'->' або новий рядок")
+        outer = self.in_loop, self.in_function
+        self.in_loop, self.in_function = False, True
+        body = self.statements()
+        self.close(opener)
+        self.in_loop, self.in_function = outer
+        return FuncDefNode(var_name_tok, arg_name_toks, body, False)
 
     def bin_op(self, func_a, ops, func_b=None):
-        if func_b is None:
-            func_b = func_a
+        left = func_a()
 
-        res = ParseResult()
-        left = res.register(func_a())
-        if res.error:
-            return res
+        while self.tok.type in ops or (self.tok.type, self.tok.value) in ops:
+            op_tok = self.advance()
+            left = BinOpNode(left, op_tok, (func_b or func_a)())
 
-        while (
-            self.current_tok.type in ops
-            or (self.current_tok.type, self.current_tok.value) in ops
-        ):
-            op_tok = self.current_tok
-            res.register_advancement()
-            self.advance()
-            right = res.register(func_b())
-            if res.error:
-                return res
-            left = BinOpNode(left, op_tok, right)
-
-        return res.success(left)
+        return left

@@ -3,9 +3,9 @@ import os
 from .builtin_functions import BuiltInFunction
 from .errors import RTError
 from .lexer import (
+    TT_COMMENT,
     TT_DIV,
     TT_EE,
-    TT_EOF,
     TT_GT,
     TT_GTE,
     TT_KEYWORD,
@@ -14,12 +14,10 @@ from .lexer import (
     TT_MINUS,
     TT_MUL,
     TT_NE,
-    TT_NEWLINE,
     TT_PLUS,
     TT_POW,
     Lexer,
 )
-from .nodes import ListNode
 from .parser import Parser
 from .values import (
     BaseFunction,
@@ -218,29 +216,28 @@ class Interpreter:
     def visit_IfNode(self, node, context):
         res = RTResult()
 
-        for condition, expr, should_return_null in node.cases:
+        for condition, body in node.cases:
             condition_value = res.register(self.visit(condition, context))
             if res.should_return():
                 return res
 
             if condition_value.is_true():
-                expr_value = res.register(self.visit(expr, context))
-                if res.should_return():
-                    return res
-                return res.success(Number.null if should_return_null else expr_value)
+                return self.run_body(body, context)
 
-        if node.else_case:
-            expr, should_return_null = node.else_case
-            expr_value = res.register(self.visit(expr, context))
-            if res.should_return():
-                return res
-            return res.success(Number.null if should_return_null else expr_value)
+        if node.else_body:
+            return self.run_body(node.else_body, context)
 
+        return res.success(Number.null)
+
+    def run_body(self, body, context):
+        res = RTResult()
+        res.register(self.visit(body, context))
+        if res.should_return():
+            return res
         return res.success(Number.null)
 
     def visit_ForNode(self, node, context):
         res = RTResult()
-        elements = []
 
         start_value = res.register(self.visit(node.start_value_node, context))
         if res.should_return():
@@ -273,7 +270,7 @@ class Interpreter:
             context.symbol_table.set(node.var_name_tok.value, Number(i))
             i += step_value.value
 
-            value = res.register(self.visit(node.body_node, context))
+            res.register(self.visit(node.body_node, context))
             if (
                 res.should_return()
                 and not res.loop_should_continue
@@ -281,25 +278,13 @@ class Interpreter:
             ):
                 return res
 
-            if res.loop_should_continue:
-                continue
-
             if res.loop_should_break:
                 break
 
-            elements.append(value)
-
-        return res.success(
-            Number.null
-            if node.should_return_null
-            else List(elements)
-            .set_context(context)
-            .set_pos(node.pos_start, node.pos_end)
-        )
+        return res.success(Number.null)
 
     def visit_WhileNode(self, node, context):
         res = RTResult()
-        elements = []
 
         while True:
             condition = res.register(self.visit(node.condition_node, context))
@@ -309,7 +294,7 @@ class Interpreter:
             if not condition.is_true():
                 break
 
-            value = res.register(self.visit(node.body_node, context))
+            res.register(self.visit(node.body_node, context))
             if (
                 res.should_return()
                 and not res.loop_should_continue
@@ -317,21 +302,10 @@ class Interpreter:
             ):
                 return res
 
-            if res.loop_should_continue:
-                continue
-
             if res.loop_should_break:
                 break
 
-            elements.append(value)
-
-        return res.success(
-            Number.null
-            if node.should_return_null
-            else List(elements)
-            .set_context(context)
-            .set_pos(node.pos_start, node.pos_end)
-        )
+        return res.success(Number.null)
 
     def visit_FuncDefNode(self, node, context):
         res = RTResult()
@@ -424,8 +398,5 @@ def parse(fn, text):
     if error:
         return None, error
 
-    if all(token.type in (TT_NEWLINE, TT_EOF) for token in tokens):
-        return ListNode([], tokens[0].pos_start, tokens[-1].pos_end), None
-
-    ast = Parser(tokens).parse()
-    return ast.node, ast.error
+    tokens = [token for token in tokens if token.type != TT_COMMENT]
+    return Parser(tokens).parse()

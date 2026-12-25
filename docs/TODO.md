@@ -13,11 +13,11 @@
 
 ## fix: lexer and parser
 
-- [ ] fix: read comments, strings and separators correctly
+- [x] fix: read comments, strings and separators correctly
   - Do: SPEC, розділ "Текст програми". Токени зберігають коментарі й відрізняють `;` від нового рядка. `ПРОДОВЖИТИ` працює.
   - Done when: тести покривають коментар в останньому рядку й після коду, екранування, незакритий рядок, `\r\n`.
   - Check: `python -m unittest test.test_lexer`
-- [ ] fix: report the real syntax error and require closed blocks
+- [x] fix: report the real syntax error and require closed blocks
   - Do: прибрати відкат `try_register`, що губить помилку. Правила блоків з SPEC, розділ "Керування" (зокрема виняток для `ІНАКШЕ` на тому ж рядку). `ПЕРЕРВИ`/`ДАЛІ` поза циклом і `ПОВЕРНИ` поза функцією (поки що за старими словами) є синтаксичними помилками; приклад калькулятора виправити. `ЯКЩО`, `ДЛЯ`, `ПОКИ` стають операторами без значення. Виклики ланцюжаться. Незавершене введення в інтерактивному режимі продовжується.
   - Done when: тести перевіряють повідомлення, рядок і колонку для типових помилок.
   - Check: `python -m unittest test.test_syntax_errors`
