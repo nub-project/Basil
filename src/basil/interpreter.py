@@ -351,6 +351,15 @@ class Interpreter:
             step_value = res.register(self.visit(node.step_value_node, context))
             if res.should_return():
                 return res
+            if step_value == Number(0):
+                return res.failure(
+                    RTError(
+                        node.step_value_node.pos_start,
+                        node.step_value_node.pos_end,
+                        "Крок циклу не може дорівнювати нулю",
+                        context,
+                    )
+                )
         else:
             step_value = Number(1)
 
@@ -485,7 +494,7 @@ for name in FUNCTIONS:
 
 def _count(start, end, step):
     i = start
-    while i < end if step >= 0 else i > end:
+    while i < end if step > 0 else i > end:
         yield Number(i)
         i += step
 

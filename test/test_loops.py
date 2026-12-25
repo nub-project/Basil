@@ -124,3 +124,8 @@ class LoopControlTest(WordsTestCase):
 ДЛЯ і = 0 ДО 1 КРОК 0.5 ТОДІ ДРУКУЙ(і)
 """
         self.assert_prints(source, "3", "2", "1", "0", "0.5")
+
+    def test_a_zero_step_is_an_error(self):
+        for bounds in ("0 ДО 3 КРОК 0", "3 ДО 0 КРОК 0.0", "0 ДО 0 КРОК НЕПРАВДА"):
+            with self.subTest(bounds):
+                self.assert_fails(f"ДЛЯ і = {bounds} ТОДІ і", "Крок циклу")
