@@ -2,6 +2,7 @@ import os
 import sys
 
 from . import __version__
+from .errors import UnclosedBlockError
 from .interpreter import Interpreter, parse
 from .nodes import FuncDefNode, VarAssignNode
 from .values import Nothing
@@ -12,6 +13,7 @@ except ImportError:
     pass
 
 PROMPT = "БАЗА >> "
+CONTINUATION = "... "
 NAME = "<інтерактивний режим>"
 HELP = """\
 ДОПОМОГА   показати цю довідку
@@ -23,10 +25,12 @@ HELP = """\
 
 def repl():
     interpreter = Interpreter()
+    lines = []
+    unclosed = None
     try:
         while True:
-            line = input(PROMPT)
-            match line.strip():
+            line = input(CONTINUATION if lines else PROMPT)
+            match None if lines else line.strip():
                 case "ВИХІД":
                     return
                 case "ДОПОМОГА":
@@ -36,17 +40,23 @@ def repl():
                 case "ОЧИСТИТИ":
                     os.system("cls" if os.name == "nt" else "clear")
                 case _:
-                    _execute(interpreter, line)
+                    lines.append(line)
+                    program, error = parse(NAME, "\n".join(lines))
+                    if isinstance(error, UnclosedBlockError):
+                        unclosed = error
+                        continue
+                    lines, unclosed = [], None
+                    if error:
+                        print(error.as_string(), file=sys.stderr)
+                    else:
+                        _execute(interpreter, program)
     except EOFError:
+        if unclosed:
+            print(unclosed.as_string(), file=sys.stderr)
         print()
 
 
-def _execute(interpreter, line):
-    program, error = parse(NAME, line)
-    if error:
-        print(error.as_string(), file=sys.stderr)
-        return
-
+def _execute(interpreter, program):
     for node in program.element_nodes:
         result = interpreter.run_node(node)
         if result.error:

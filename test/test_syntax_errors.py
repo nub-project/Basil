@@ -4,6 +4,8 @@ from contextlib import redirect_stdout
 
 from src.basil.interpreter import Interpreter, parse
 
+from .test_cli import basil
+
 
 class SyntaxErrorTestCase(unittest.TestCase):
     def assert_error(self, source, line, column, details):
@@ -159,6 +161,41 @@ class BlockTest(SyntaxErrorTestCase):
             "ДЛЯ і = 0 ДО 2 ТОДІ і",
             "ПОКИ 0 ТОДІ\nКІНЕЦЬ",
         )
+
+
+class InteractiveTest(unittest.TestCase):
+    def session(self, *lines):
+        result = basil(stdin="".join(line + "\n" for line in lines))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        stdout = result.stdout.replace("БАЗА >> ", "").replace("... ", "")
+        return stdout, result.stderr
+
+    def test_an_unclosed_block_continues(self):
+        lines = (
+            "ФУНКЦІЯ ф()",
+            "    ЯКЩО 1 ТОДІ",
+            "",
+            '        ПОВЕРНУТИ "ВИХІД"',
+            "    КІНЕЦЬ",
+            "КІНЕЦЬ",
+            "ф()",
+        )
+        self.assertEqual(self.session(*lines), ('"ВИХІД"\n\n', ""))
+
+    def test_commands_are_names_inside_a_block(self):
+        stdout, stderr = self.session("ПОКИ 0 ТОДІ", "ВИХІД", "КІНЕЦЬ", "1")
+        self.assertEqual((stdout, stderr), ("1\n\n", ""))
+
+    def test_an_error_drops_the_block(self):
+        stdout, stderr = self.session("ПОКИ 1 ТОДІ", "    )", "7")
+        self.assertEqual(stdout, "7\n\n")
+        self.assertIn("рядок 2", stderr)
+        self.assertIn("Очікується вираз, а не ')'", stderr)
+
+    def test_end_of_input_inside_a_block(self):
+        stdout, stderr = self.session("ПОКИ 1 ТОДІ", "1")
+        self.assertEqual(stdout, "\n")
+        self.assertIn("Блок 'ПОКИ' не закрито", stderr)
 
 
 if __name__ == "__main__":
