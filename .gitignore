@@ -1,4 +1,7 @@
-/src/__pycache__/
-/src/build/
-/src/dist/
-/src/basil.spec
+__pycache__/
+dist/
+build/
+*.egg-info/
+.factory/
+.vscode/
+venv/
