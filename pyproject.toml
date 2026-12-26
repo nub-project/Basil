@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "basil"
+dynamic = ["version"]
+description = "Маленька мова програмування з українськими словами"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+
+[project.scripts]
+basil = "basil.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+packages = ["basil"]
+
+[tool.setuptools.dynamic]
+version = { attr = "basil.__version__" }
