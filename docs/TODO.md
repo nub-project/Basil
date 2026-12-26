@@ -72,7 +72,7 @@
 
 ## chore: release 3.0.0
 
-- [ ] chore: add release packaging for 3.0.0
+- [x] chore: add release packaging for 3.0.0
   - Do: `tools/build.py`, `tools/basil.cmd`, `nfpm.yaml`, `pyproject.toml`, `.gitattributes`, `.github/workflows/release.yml` за взірцем `../Udav`; перевірки на одному Linux-раннері. Версія `3.0.0`. `test/test_build.py`, як в `../Udav`.
   - Done when: `dist/basil.pyz` запускає програму й тести; тести перевіряють вміст архівів і запуск програми через `.pyz`.
   - Check: `python -m unittest test.test_build`
