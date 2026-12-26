@@ -234,11 +234,10 @@ class Interpreter:
                 )
             )
 
-        key = _file_key(path)
-        if key in self.imported:
-            return res.success(NOTHING)
-
         try:
+            key = _file_key(path)
+            if key in self.imported:
+                return res.success(NOTHING)
             source = read_source(path)
         except (OSError, ValueError) as error:
             reason = (
