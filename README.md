@@ -74,6 +74,7 @@ The [documentation](https://nub-project.github.io/Basil/en/) covers the whole la
 ## Useful links
 
 - **Documentation**: [Basil documentation](https://nub-project.github.io/Basil/en/) ([українською](https://nub-project.github.io/Basil/))
+- **VS Code**: [Basil extension](https://github.com/nub-project/Basil_VS_Code)
 - **IDE**: [NUB_IDE](https://github.com/NikitaBerezhnyj/NUB_IDE)
 
 ## License & contribution

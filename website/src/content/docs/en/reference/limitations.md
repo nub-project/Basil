@@ -17,8 +17,7 @@ Basil is small on purpose. The known limits:
 - strings only in double quotes and on one line, with no value interpolation;
 - strings compare by character codes, not by the Ukrainian alphabet;
 - at most 2000 nested function calls;
-- no PyPI package and no standalone executable without Python;
-- no [VS Code extension](/Basil/en/tools/editors/) for 3.0.
+- no PyPI package and no standalone executable without Python.
 
 Instead of assigning by index, build a new list:
 

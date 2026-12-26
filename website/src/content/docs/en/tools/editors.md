@@ -19,7 +19,11 @@ Not provided: completion, type or name checks before running. Hover texts are in
 
 ## VS Code
 
-There is **no VS Code extension for Basil 3.0 yet**. The old extension was written for the 2.0 language and does not know the new words, so do not use it to check 3.0 code.
+Install the [Basil extension](https://github.com/nub-project/Basil_VS_Code): the `.vsix` file is on the [releases page](https://github.com/nub-project/Basil_VS_Code/releases). It gives highlighting, snippets and everything in the table above. The extension runs `basil` from `PATH`; if the command is somewhere else, set `basil.path`. To format on save:
+
+```json
+"[basil]": { "editor.formatOnSave": true }
+```
 
 ## Other editors
 
