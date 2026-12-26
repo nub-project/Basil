@@ -20,6 +20,7 @@ HELP = """\
       -                          зі стандартного вводу в стандартний вивід
   basil test [шляхи]             запустити тести з файлів *.test.basil
       --filter текст             лише ті, чия назва містить текст
+  basil lsp                      мовний сервер для редакторів
   basil --version                показати версію
   basil --help                   показати цю довідку
 """
@@ -54,6 +55,11 @@ def _dispatch(args):
             print(HELP, end="")
         case ["--version"]:
             print(f"basil {__version__}")
+        case ["lsp"]:
+            # Only this command needs the server.
+            from .lsp import serve
+
+            return serve()
         case ["--check", path]:
             return _run_file(path, check=True)
         case ["format", *rest]:
