@@ -247,6 +247,13 @@ class ServerTest(unittest.TestCase):
         )
         self.assertEqual(found["range"], span(source, "х = 1", 0, 1))
 
+    def test_renamed_declaration_in_an_outdated_tree(self):
+        source, renamed = "ФУНКЦІЯ а() -> 1\n", "ФУНКЦІЯ б( -> 1\n"
+        for method in ("definition", "hover"):
+            position = place(renamed, "б")
+            found = self.at(source, method, position, changes=[renamed])
+            self.assertEqual(found, [None], method)
+
     def test_hover(self):
         needles = ("лічильник(1)", "подвоїти(і)", "ДРУКУЙ", "ПОВЕРНИ", "ліміт = 3")
         positions = [place(SOURCE, needle) for needle in needles]

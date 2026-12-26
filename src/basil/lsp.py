@@ -242,7 +242,7 @@ def _lookup(document, token):
         for node in _walk(document.tree):
             declared = _declared(node)
             # The name of a function stands inside the function, whose parameters may repeat it.
-            if declared and _place(declared.pos_start) == place:
+            if declared and declared.value == name and _place(declared.pos_start) == place:
                 return document, declared, node
             if isinstance(node, _SCOPES):
                 first, last = node.span

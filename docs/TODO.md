@@ -55,7 +55,7 @@
   - Do: SPEC, розділ "Тести"; за взірцем `../Udav/src/udav/runner.py`.
   - Done when: тести покривають вивід, `--filter`, коди виходу, відмову запускати й підключати тестовий файл.
   - Check: `python -m unittest test.test_blocks`
-- [ ] feat: add a language server
+- [x] feat: add a language server
   - Do: `basil lsp` за SPEC, розділ "Мовний сервер"; обрамлення протоколу за взірцем `../Udav/src/udav/lsp.py`. Імпорт модуля лише для цієї команди.
   - Done when: тести ведуть діалог через stdin/stdout для кожної можливості, колонки в одиницях UTF-16.
   - Check: `python -m unittest test.test_lsp`
