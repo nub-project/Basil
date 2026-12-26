@@ -196,6 +196,9 @@ class EnvironmentTest(ErrorTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("7", result.stdout)
 
+    def test_an_import_path_with_a_null_character(self):
+        self.assert_fails('ПІДКЛЮЧИ "а\0б.basil"', "не вдалося відкрити файл")
+
     def test_input_that_is_not_utf_8(self):
         self.path.write_text("ДРУКУЙ(ДОВЖИНА(ЗАПИТАЙ()))", encoding="utf-8")
         result = subprocess.run(

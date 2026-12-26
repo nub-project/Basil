@@ -189,7 +189,7 @@ class Interpreter:
 
         try:
             source = read_source(path)
-        except (OSError, UnicodeError) as error:
+        except (OSError, ValueError) as error:
             reason = (
                 "файл не в кодуванні UTF-8"
                 if isinstance(error, UnicodeError)
