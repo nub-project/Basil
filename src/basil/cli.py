@@ -6,6 +6,8 @@ from . import __version__
 from .editorconfig import options_for
 from .formatter import format_source
 from .interpreter import Interpreter, parse, read_source
+from .runner import find_test_files, run_test, run_tests
+from .words import TEST_SUFFIX
 
 HELP = """\
 Використання:
@@ -16,6 +18,8 @@ HELP = """\
       --check                    лише перелічити ті, що зміняться
       --stdout                   надрукувати результат для одного файлу
       -                          зі стандартного вводу в стандартний вивід
+  basil test [шляхи]             запустити тести з файлів *.test.basil
+      --filter текст             лише ті, чия назва містить текст
   basil --version                показати версію
   basil --help                   показати цю довідку
 """
@@ -54,6 +58,15 @@ def _dispatch(args):
             return _run_file(path, check=True)
         case ["format", *rest]:
             return _format(rest)
+        case ["test", *rest]:
+            return _test(rest)
+        # How run_tests starts the process of one test.
+        case ["--run-test", path, index]:
+            return run_test(path, int(index))
+        case [path] if path.endswith(TEST_SUFFIX):
+            return _usage_error(
+                f"{path} є тестовим файлом, запустіть його так: basil test {path}"
+            )
         case [path] if not path.startswith("-"):
             return _run_file(path)
         case _:
@@ -85,6 +98,28 @@ def _run_file(path, check=False):
         print(error.as_string(), file=sys.stderr)
         return 1
     return 0
+
+
+def _test(args):
+    paths, text = [], ""
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--help":
+            print(HELP, end="")
+            return 0
+        if arg == "--filter":
+            text = next(rest, None)
+            if text is None:
+                return _usage_error("після --filter потрібен текст")
+        elif arg.startswith("-"):
+            return _usage_error(f"невідомий параметр {arg}")
+        else:
+            paths.append(arg)
+    try:
+        files = find_test_files(paths or ["."])
+    except ValueError as error:
+        return _usage_error(str(error))
+    return run_tests(files, text)
 
 
 def _format(args):

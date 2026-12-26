@@ -51,7 +51,7 @@
   - Do: `basil format` за SPEC, розділ "Форматер"; `editorconfig.py` з `../Udav`.
   - Done when: тести покривають ідемпотентність, незмінність дерева на всіх `test/run/`, коментарі, `--check`, `--stdout`, `-`.
   - Check: `python -m unittest test.test_format`
-- [ ] feat: add test blocks and basil test
+- [x] feat: add test blocks and basil test
   - Do: SPEC, розділ "Тести"; за взірцем `../Udav/src/udav/runner.py`.
   - Done when: тести покривають вивід, `--filter`, коди виходу, відмову запускати й підключати тестовий файл.
   - Check: `python -m unittest test.test_blocks`
