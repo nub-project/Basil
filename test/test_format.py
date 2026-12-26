@@ -1,3 +1,6 @@
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -5,7 +8,8 @@ from src.basil.formatter import Options, format_source
 from src.basil.interpreter import parse
 from src.basil.lexer import Token
 
-RUN = Path(__file__).resolve().parent / "run"
+ROOT = Path(__file__).resolve().parent.parent
+RUN = ROOT / "test" / "run"
 
 # Constructs that the programs in test/run/ lack.
 TRICKY = [
@@ -112,6 +116,104 @@ class PreservationTest(FormatterTest):
                     tree(parse(name, result)[0]), tree(parse(name, source)[0])
                 )
                 self.assertEqual(self.format(result), result)
+
+
+class CommandTest(unittest.TestCase):
+    MESSY, CLEAN = "ЗМІННА х=1\n".encode(), "ЗМІННА х = 1\n".encode()
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.write(".editorconfig", b"root = true\n")
+
+    def write(self, name, data):
+        path = self.folder / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(data)
+        return path
+
+    def basil(self, *args, stdin=b""):
+        return subprocess.run(
+            [sys.executable, ROOT / "tools" / "basil.py", "format", *args],
+            input=stdin,
+            capture_output=True,
+            cwd=self.folder,
+            timeout=30,
+        )
+
+    def assert_result(self, result, code, stdout=b""):
+        self.assertEqual(
+            (result.returncode, result.stdout),
+            (code, stdout),
+            result.stderr.decode(),
+        )
+
+    def test_rewrites_basil_files_of_folders(self):
+        first = self.write("а.basil", self.MESSY)
+        second = self.write("вкладена/б.test.basil", self.MESSY)
+        other = self.write("в.txt", self.MESSY)
+        self.assert_result(self.basil(), 0)
+        self.assertEqual(first.read_bytes(), self.CLEAN)
+        self.assertEqual(second.read_bytes(), self.CLEAN)
+        self.assertEqual(other.read_bytes(), self.MESSY)
+
+    def test_check(self):
+        messy = self.write("а.basil", self.MESSY)
+        self.write("б.basil", self.CLEAN)
+        result = self.basil("--check", "а.basil", "б.basil")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.decode().split(), ["а.basil"])
+        self.assertEqual(messy.read_bytes(), self.MESSY)
+        self.assert_result(self.basil("--check", "б.basil"), 0)
+
+    def test_stdout(self):
+        path = self.write("а.basil", self.MESSY)
+        self.assert_result(self.basil("--stdout", "а.basil"), 0, self.CLEAN)
+        self.assertEqual(path.read_bytes(), self.MESSY)
+
+    def test_standard_input(self):
+        self.assert_result(self.basil("-", stdin=self.MESSY), 0, self.CLEAN)
+        self.assert_result(self.basil("--check", "-", stdin=self.CLEAN), 0)
+        self.write(
+            ".editorconfig",
+            b"root = true\n[*.basil]\nend_of_line = crlf\nindent_style = tab\n",
+        )
+        result = self.basil("-", stdin="ПОКИ 0 ТОДІ\n1\nКІНЕЦЬ".encode())
+        expected = "ПОКИ 0 ТОДІ\r\n\t1\r\nКІНЕЦЬ\r\n".encode()
+        self.assert_result(result, 0, expected)
+
+    def test_line_endings_and_bom(self):
+        path = self.write("а.basil", b"\xef\xbb\xbf1\r\n2\r")
+        self.assertEqual(self.basil("--check", "а.basil").returncode, 1)
+        self.assert_result(self.basil("а.basil"), 0)
+        self.assertEqual(path.read_bytes(), b"\xef\xbb\xbf1\n2\n")
+
+    def test_broken_files_are_left_alone(self):
+        broken = self.write("а.basil", "х=(\n".encode())
+        binary = self.write("б.basil", b'"\xff"\n')
+        good = self.write("в.basil", self.MESSY)
+        result = self.basil()
+        self.assert_result(result, 1)
+        errors = result.stderr.decode()
+        self.assertIn("Невірний синтаксис", errors)
+        self.assertIn("UTF-8", errors)
+        self.assertNotIn("Traceback", errors)
+        self.assertEqual(broken.read_bytes(), "х=(\n".encode())
+        self.assertEqual(binary.read_bytes(), b'"\xff"\n')
+        self.assertEqual(good.read_bytes(), self.CLEAN)
+
+    def test_wrong_calls(self):
+        self.write("а.basil", self.CLEAN)
+        for args in [
+            ["--нема"],
+            ["нема.basil"],
+            ["--check", "--stdout", "а.basil"],
+            ["-", "а.basil"],
+            ["--stdout"],
+        ]:
+            with self.subTest(args=args):
+                self.assert_result(self.basil(*args), 2)
 
 
 if __name__ == "__main__":

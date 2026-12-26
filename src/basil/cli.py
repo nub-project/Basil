@@ -1,7 +1,10 @@
+import codecs
 import os
 import sys
 
 from . import __version__
+from .editorconfig import options_for
+from .formatter import format_source
 from .interpreter import Interpreter, parse, read_source
 
 HELP = """\
@@ -9,6 +12,10 @@ HELP = """\
   basil                          інтерактивний режим
   basil програма.basil           запустити
   basil --check програма.basil   перевірити синтаксис, не запускати
+  basil format [шляхи]           відформатувати файли .basil
+      --check                    лише перелічити ті, що зміняться
+      --stdout                   надрукувати результат для одного файлу
+      -                          зі стандартного вводу в стандартний вивід
   basil --version                показати версію
   basil --help                   показати цю довідку
 """
@@ -45,12 +52,18 @@ def _dispatch(args):
             print(f"basil {__version__}")
         case ["--check", path]:
             return _run_file(path, check=True)
+        case ["format", *rest]:
+            return _format(rest)
         case [path] if not path.startswith("-"):
             return _run_file(path)
         case _:
-            print("basil: неправильний виклик; спробуйте basil --help", file=sys.stderr)
-            return 2
+            return _usage_error("неправильний виклик")
     return 0
+
+
+def _usage_error(reason):
+    print(f"basil: {reason}; спробуйте basil --help", file=sys.stderr)
+    return 2
 
 
 def _run_file(path, check=False):
@@ -72,3 +85,91 @@ def _run_file(path, check=False):
         print(error.as_string(), file=sys.stderr)
         return 1
     return 0
+
+
+def _format(args):
+    if "--help" in args:
+        print(HELP, end="")
+        return 0
+    check, to_stdout = "--check" in args, "--stdout" in args
+    paths = [arg for arg in args if arg not in ("--check", "--stdout")]
+    unknown = next((arg for arg in paths if arg != "-" and arg.startswith("-")), None)
+    if unknown:
+        return _usage_error(f"невідомий параметр {unknown}")
+    paths = paths or ["."]
+    if check and to_stdout:
+        return _usage_error("--check і --stdout не можна вживати разом")
+    if "-" in paths and len(paths) > 1:
+        return _usage_error("- не можна вживати разом з іншими шляхами")
+    if to_stdout and (len(paths) > 1 or os.path.isdir(paths[0])):
+        return _usage_error("для --stdout потрібен рівно один файл")
+    missing = next((p for p in paths if p != "-" and not os.path.exists(p)), None)
+    if missing:
+        return _usage_error(f"немає такого файлу чи теки: {missing}")
+
+    failed = False
+    for path in _source_files(paths):
+        # Bytes, because text mode would change the line endings.
+        try:
+            if path == "-":
+                data = sys.stdin.buffer.read()
+            else:
+                with open(path, "rb") as file:
+                    data = file.read()
+        except OSError:
+            print(f"basil: не вдалося відкрити файл: {path}", file=sys.stderr)
+            failed = True
+            continue
+        result = _formatted(data, path)
+        if result is None:
+            failed = True
+        elif check:
+            if result != data:
+                print(path)
+                failed = True
+        elif to_stdout or path == "-":
+            sys.stdout.buffer.write(result)
+        elif result != data:
+            try:
+                with open(path, "wb") as file:
+                    file.write(result)
+            except OSError:
+                print(f"basil: не вдалося записати файл: {path}", file=sys.stderr)
+                failed = True
+    return 1 if failed else 0
+
+
+def _source_files(paths):
+    for path in paths:
+        if not os.path.isdir(path):
+            yield path
+            continue
+        found = (
+            os.path.join(folder, name)
+            for folder, _, names in os.walk(path)
+            for name in names
+            if name.endswith(".basil")
+        )
+        # A link may lead out of the folder.
+        yield from sorted(file for file in found if not os.path.islink(file))
+
+
+def _formatted(data, path):
+    """Return the formatted bytes of a file, or None after reporting why not."""
+    standard_input = path == "-"
+    try:
+        source = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        print(f"basil: {path}: файл не в кодуванні UTF-8", file=sys.stderr)
+        return None
+    # Running a file reads any line ending as "\n", so the formatter does too.
+    source = source.replace("\r\n", "\n").replace("\r", "\n")
+    # Standard input is styled as a file of the current folder would be.
+    options = options_for("stdin.basil" if standard_input else path)
+    name = "<стандартний ввід>" if standard_input else path
+    result, error = format_source(name, source, options)
+    if error:
+        print(error.as_string(), file=sys.stderr)
+        return None
+    bom = codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
+    return bom + result.encode()
