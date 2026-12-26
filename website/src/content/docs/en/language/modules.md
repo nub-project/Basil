@@ -32,7 +32,8 @@ Rules:
 - The path is a string in quotes, not an expression, and is relative to the folder of the including file (in the interactive mode, to the current folder). Write subfolders with `/`.
 - A file runs once per run: repeated and cyclic includes are skipped.
 - A test file `*.test.basil` cannot be included.
-- A missing file, a file that is not UTF-8 or one with a syntax error stops the program with an error (`Не вдалося підключити` means "could not include").
+- A missing file or one that is not UTF-8 stops the program with `Не вдалося підключити` ("could not include").
+- A syntax error in an included file stops the program with the usual syntax error message naming that file. Lines run before `ПІДКЛЮЧИ` have already run.
 
 ```basil run error
 ПІДКЛЮЧИ "missing.basil"

@@ -42,6 +42,10 @@ New: `СЕРЕД`, `ПЕРЕКОНАЙСЯ`, `ЦІЛЕ`, `ДІЙСНЕ`, `ВИП
 | Including | a function call with parentheses | a statement: `ПІДКЛЮЧИ "a.basil"` |
 | A bad number | `ВВІД_ЧИСЛА` asked again | `ЦІЛЕ` gives an error |
 | Comment after code | broke the program | allowed |
+| `ЯКЩО … ТОДІ; action` without `КІНЕЦЬ` | a one-line condition | `;` opens a block: remove the `;` |
+| Unclosed block | silently swallowed the next lines | an error |
+| `ПОВЕРНИ` outside a function | `ПОВЕРНУТИ` was accepted | a syntax error |
+| `\n` and other escapes | did not work | work; unknown ones are errors |
 
 Example. Before:
 

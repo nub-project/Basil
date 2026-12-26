@@ -7,7 +7,7 @@ Messages are in Ukrainian: the kind and reason, the file, the line number (`ря
 
 ## Errors before running
 
-Syntax errors are found before execution, so no line runs.
+Syntax errors of the file you run are found before execution, so none of its lines runs. A file named in [`ПІДКЛЮЧИ`](/Basil/en/language/modules/) is checked only when execution reaches that line: everything above has already run.
 
 | Kind | Meaning | Example cause |
 | --- | --- | --- |
@@ -70,6 +70,11 @@ In deep recursion the middle of the chain is skipped; the first 10 and last 10 c
 | `Крок циклу не може дорівнювати нулю` | `КРОК 0` |
 | `Межі та крок циклу мають бути числами` | a string instead of a number in `ДЛЯ` |
 | `N занадто мало/багато аргументів передано в …` | too few or too many arguments |
+| `Перший аргумент має бути списком`, `Другий аргумент має бути списком` | the first or second argument of a list function is not a list |
+| `Другий аргумент має бути числом`, `Елемент за цим індексом не може бути видалений …` | a bad index in `ВИЛУЧИ` |
+| `Аргумент має бути списком або рядком` | `ДОВЖИНА` of another type |
+| `Межі мають бути цілими числами`, `Нижня межа більша за верхню` | bad bounds of `ВИПАДКОВЕ` |
+| `Нуль не можна підносити до від'ємного степеня`, `Від'ємне число не можна підносити до дробового степеня` | an impossible power |
 | `… не є числом` | `ЦІЛЕ` or `ДІЙСНЕ` could not read a number |
 | `Введення закінчилося, читати більше нічого` | `ЗАПИТАЙ` after the end of input |
 | `Перевірка не пройшла` | `ПЕРЕКОНАЙСЯ` with a false condition |

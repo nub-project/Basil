@@ -17,7 +17,7 @@ statement   = "ЗМІННА" NAME "=" expr
             | "ПЕРЕРВИ" | "ДАЛІ"                          (* only in a loop *)
             | if | for | while | expr ;
 
-block       = NL { NL } { statement NL { NL } } ;
+block       = NL { NL } [ statement { NL { NL } statement } { NL } ] ;
 body        = block "КІНЕЦЬ" | statement ;
 
 if          = "ЯКЩО" expr "ТОДІ" branch
@@ -25,6 +25,8 @@ if          = "ЯКЩО" expr "ТОДІ" branch
               [ "ІНАКШЕ" ( statement | block ) ]
               [ "КІНЕЦЬ" ] ;
 branch      = block | statement ;
+(* Once an earlier branch is a block, NL may also follow a one-statement branch
+   before А_ЯКЩО, ІНАКШЕ and КІНЕЦЬ. *)
 (* КІНЕЦЬ is needed when any branch is a block; an ІНАКШЕ with a statement
    on the same line closes ЯКЩО without КІНЕЦЬ. *)
 

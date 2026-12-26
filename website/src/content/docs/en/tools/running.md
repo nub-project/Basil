@@ -35,7 +35,7 @@ basil: numbers.test.basil є тестовим файлом, запустіть �
 
 ## Checking the syntax
 
-`basil --check file.basil` runs nothing. It does not find errors of names or types, because those appear only at run time.
+`basil --check file.basil` runs nothing and checks only this file: check the files named in `ПІДКЛЮЧИ` separately. It does not find errors of names or types, because those appear only at run time.
 
 ```basil title="unclosed.basil"
 ЯКЩО ПРАВДА ТОДІ

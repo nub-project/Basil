@@ -17,7 +17,7 @@ statement   = "ЗМІННА" NAME "=" expr
             | "ПЕРЕРВИ" | "ДАЛІ"                          (* лише в циклі *)
             | if | for | while | expr ;
 
-block       = NL { NL } { statement NL { NL } } ;
+block       = NL { NL } [ statement { NL { NL } statement } { NL } ] ;
 body        = block "КІНЕЦЬ" | statement ;
 
 if          = "ЯКЩО" expr "ТОДІ" branch
@@ -25,6 +25,8 @@ if          = "ЯКЩО" expr "ТОДІ" branch
               [ "ІНАКШЕ" ( statement | block ) ]
               [ "КІНЕЦЬ" ] ;
 branch      = block | statement ;
+(* Коли котрась із попередніх гілок була блоком, перед А_ЯКЩО, ІНАКШЕ та КІНЕЦЬ
+   можуть стояти NL і після гілки з одним оператором. *)
 (* КІНЕЦЬ потрібен, коли якась гілка є блоком; ІНАКШЕ з оператором
    у тому ж рядку закриває ЯКЩО без КІНЕЦЬ. *)
 
