@@ -47,7 +47,7 @@
 
 ## feat: tooling
 
-- [ ] feat: add the formatter
+- [x] feat: add the formatter
   - Do: `basil format` за SPEC, розділ "Форматер"; `editorconfig.py` з `../Udav`.
   - Done when: тести покривають ідемпотентність, незмінність дерева на всіх `test/run/`, коментарі, `--check`, `--stdout`, `-`.
   - Check: `python -m unittest test.test_format`
