@@ -356,7 +356,7 @@ class Parser:
             self.close(opener)
         else:
             body = self.statement()
-        return TestNode(name.value, body, opener.pos_start)
+        return TestNode(name.value, body, self.span(opener))
 
     def loop_body(self, opener):
         self.expect_keyword("ТОДІ")
@@ -401,7 +401,9 @@ class Parser:
 
         if self.tok.type == TT_ARROW:
             self.advance()
-            return FuncDefNode(var_name_tok, arg_name_toks, self.expr(), True)
+            body = self.expr()
+            span = self.span(opener)
+            return FuncDefNode(var_name_tok, arg_name_toks, body, True, span)
 
         if not self.opens_block():
             self.unexpected("'->' або новий рядок")
@@ -410,7 +412,12 @@ class Parser:
         body = self.statements()
         self.close(opener)
         self.in_loop, self.in_function = outer
-        return FuncDefNode(var_name_tok, arg_name_toks, body, False)
+        span = self.span(opener)
+        return FuncDefNode(var_name_tok, arg_name_toks, body, False, span)
+
+    def span(self, opener):
+        """The first and the last token of what the opening word starts."""
+        return opener, self.tokens[self.idx - 1]
 
     def bin_op(self, func_a, ops, func_b=None):
         left = func_a()
