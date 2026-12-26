@@ -62,7 +62,7 @@
 
 ## docs: basil 3.0
 
-- [ ] docs: rewrite the readme and the site for 3.0
+- [x] docs: rewrite the readme and the site for 3.0
   - Do: README, CONTRIBUTING, `website/` і `website/basil.tmLanguage.json`. Читач, людина чи AI, має зрозуміти з сайту все про користування Basil, не заглядаючи в код. Обидві мови (корінь українською, `en/`).
   - Do: структура й бічна панель як у `../Udav/website` та `../Nickel/website`: `getting-started/` (index, installation, first-program, tutorial, command-line), `language/` (index, values-and-types, operators, strings, control-flow, functions, lists, modules), `tools/` (running, testing, format, errors, editors), `reference/` (keywords, built-ins, grammar, differences з переходом з 2.0, limitations, compatibility). Старі сторінки `start/`, `guide/` прибрати.
   - Do: перша сторінка `index.mdx` така ж, як у Udav і Nickel: `template: splash`, `hero` з tagline, логотипом і двома кнопками (почати, встановити з releases), приклад коду, його вивід і чотири картки `CardGrid`.

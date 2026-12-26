@@ -102,7 +102,6 @@ class Pages(unittest.TestCase):
     def _check(self, text):
         stdin, pending = "", None
         with tempfile.TemporaryDirectory() as folder:
-            folder = os.path.realpath(folder)
             for part in _PART.finditer(text):
                 if part["stdin"] is not None:
                     stdin = part["stdin"]
@@ -144,7 +143,7 @@ class Pages(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(result.returncode != 0, failing, result.stdout)
-        return result.stdout.replace(folder + os.sep, "/проєкт/")
+        return result.stdout
 
 
 if __name__ == "__main__":
