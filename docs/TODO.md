@@ -24,23 +24,23 @@
 
 ## feat: language 3.0
 
-- [ ] feat: rename the words to match Udav
+- [x] feat: rename the words to match Udav
   - Do: таблиця зі SPEC, розділ "Слова мови", в одному місці коду; старі слова без псевдонімів. `ПІДКЛЮЧИ` замість `ОТРИМАТИ`/`ЗАПУСК` стає оператором за SPEC, розділ "Імпорт". `ЦІЛЕ`, `ДІЙСНЕ`, `РЯДОК`, `ВИПАДКОВЕ`, `ДОВЖИНА` для рядків. Оновити `test/run/` і тести. `СЕРЕД` і `ПЕРЕКОНАЙСЯ` лише резервуються: їхню поведінку додає задача про цикли.
   - Done when: тести покривають кожне слово й вбудовану назву, повторне, вкладене та циклічне підключення.
   - Check: `python -m unittest test.test_words`
-- [ ] feat: add booleans and python-like logic
+- [x] feat: add booleans and python-like logic
   - Do: SPEC, розділ "Значення": логічний тип, істинність, `ТА`/`АБО`/`НЕ`, пріоритет, `==` для всіх значень, порівняння рядків, допустимі типи операторів (`-` і `*` для списків прибрати, `+` не змінює оригінал), `%`.
   - Done when: тести покривають таблицю типів і коротке обчислення.
   - Check: `python -m unittest test.test_values`
-- [ ] feat: add lexical scope and assignment
+- [x] feat: add lexical scope and assignment
   - Do: SPEC, розділ "Змінні та область видимості".
   - Done when: тести покривають замикання, зміну зовнішньої змінної, присвоєння неоголошеній.
   - Check: `python -m unittest test.test_scope`
-- [ ] feat: add indexing and the for-each loop
+- [x] feat: add indexing and the for-each loop
   - Do: `х[і]` замість `список / індекс`, `ДЛЯ х СЕРЕД`, крок 0 є помилкою, `ПЕРЕКОНАЙСЯ`.
   - Done when: тести покривають списки, рядки, від'ємний і хибний індекс, `ПЕРЕРВИ`/`ДАЛІ` в обох циклах.
   - Check: `python -m unittest test.test_loops`
-- [ ] fix: never show a python traceback
+- [x] fix: never show a python traceback
   - Do: SPEC, розділ "Помилки": хибні типи й аргументи всіх операторів і вбудованих, степінь нуля, рекурсія (щонайменше 1000 викликів Basil), переповнення, кінець вводу, Ctrl+C. Функція без `ПОВЕРНИ` повертає `НІЧОГО`, значення 0 повертається й перериває виконання.
   - Done when: тести проходять перелічені випадки й перевіряють, що в stderr немає `Traceback (most recent call last)`.
   - Check: `python -m unittest test.test_errors`

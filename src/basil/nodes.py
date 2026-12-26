@@ -20,11 +20,45 @@ class StringNode:
         return f"{self.tok}"
 
 
+class ConstantNode:
+    def __init__(self, tok):
+        self.tok = tok
+
+        self.pos_start = self.tok.pos_start
+        self.pos_end = self.tok.pos_end
+
+
+class AssertNode:
+    def __init__(self, condition_node, message_node, pos_start):
+        self.condition_node = condition_node
+        self.message_node = message_node
+
+        self.pos_start = pos_start
+        self.pos_end = (message_node or condition_node).pos_end
+
+
+class ImportNode:
+    def __init__(self, path_tok, pos_start):
+        self.path_tok = path_tok
+
+        self.pos_start = pos_start
+        self.pos_end = path_tok.pos_end
+
+
 class ListNode:
     def __init__(self, element_nodes, pos_start, pos_end):
         self.element_nodes = element_nodes
 
         self.pos_start = pos_start
+        self.pos_end = pos_end
+
+
+class IndexNode:
+    def __init__(self, target_node, index_node, pos_end):
+        self.target_node = target_node
+        self.index_node = index_node
+
+        self.pos_start = target_node.pos_start
         self.pos_end = pos_end
 
 
@@ -37,6 +71,15 @@ class VarAccessNode:
 
 
 class VarAssignNode:
+    def __init__(self, var_name_tok, value_node):
+        self.var_name_tok = var_name_tok
+        self.value_node = value_node
+
+        self.pos_start = self.var_name_tok.pos_start
+        self.pos_end = self.value_node.pos_end
+
+
+class ReassignNode:
     def __init__(self, var_name_tok, value_node):
         self.var_name_tok = var_name_tok
         self.value_node = value_node
@@ -91,6 +134,16 @@ class ForNode:
 
         self.pos_start = self.var_name_tok.pos_start
         self.pos_end = self.body_node.pos_end
+
+
+class ForEachNode:
+    def __init__(self, var_name_tok, iterable_node, body_node):
+        self.var_name_tok = var_name_tok
+        self.iterable_node = iterable_node
+        self.body_node = body_node
+
+        self.pos_start = var_name_tok.pos_start
+        self.pos_end = body_node.pos_end
 
 
 class WhileNode:

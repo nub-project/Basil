@@ -1,3 +1,7 @@
+# A deep recursion would otherwise print thousands of lines.
+CALLS_SHOWN = 10
+
+
 def string_with_arrows(text, pos_start, pos_end):
     result = ""
     idx_start = max(text.rfind("\n", 0, pos_start.idx), 0)
@@ -76,14 +80,21 @@ class RTError(Error):
         return result
 
     def generate_traceback(self):
-        result = ""
+        calls = []
         pos = self.pos_start
         ctx = self.context
 
         while ctx:
-            line = f"  Файл {pos.fn}, рядок {pos.ln + 1}, у {ctx.display_name}\n"
-            result = line + result
+            calls.append(f"  Файл {pos.fn}, рядок {pos.ln + 1}, у {ctx.display_name}\n")
             pos = ctx.parent_entry_pos
             ctx = ctx.parent
 
-        return "Відстеження викликів (найновіший виклик останній):\n" + result
+        calls.reverse()
+        hidden = len(calls) - 2 * CALLS_SHOWN
+        if hidden > 0:
+            calls[CALLS_SHOWN:-CALLS_SHOWN] = [f"  … пропущено викликів: {hidden}\n"]
+        return "Відстеження викликів (найновіший виклик останній):\n" + "".join(calls)
+
+
+class EndOfInputError(RTError):
+    """The program asked for a line after the input ended."""

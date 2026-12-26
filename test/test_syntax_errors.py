@@ -28,16 +28,16 @@ class RealErrorTest(SyntaxErrorTestCase):
         self.assert_error("1\n2 +\n3", 2, 4, "Очікується вираз, а не кінець рядка")
 
     def test_in_the_middle_of_a_block(self):
-        source = "ПОКИ 1 ТОДІ\n    1\n    ДРУК(2\nКІНЕЦЬ"
-        self.assert_error(source, 3, 11, "Очікується ',' або ')', а не кінець рядка")
+        source = "ПОКИ 1 ТОДІ\n    1\n    ДРУКУЙ(2\nКІНЕЦЬ"
+        self.assert_error(source, 3, 13, "Очікується ',' або ')', а не кінець рядка")
 
     def test_after_return(self):
-        source = "ФУНКЦІЯ ф()\n    ПОВЕРНУТИ )\nКІНЕЦЬ"
-        self.assert_error(source, 2, 15, "Очікується вираз, а не ')'")
+        source = "ФУНКЦІЯ ф()\n    ПОВЕРНИ )\nКІНЕЦЬ"
+        self.assert_error(source, 2, 13, "Очікується вираз, а не ')'")
 
     def test_common_mistakes(self):
         cases = (
-            ("ЯКЩО 1 ДРУК(1)", 1, 8, "Очікується 'ТОДІ', а не 'ДРУК'"),
+            ("ЯКЩО 1 ДРУКУЙ(1)", 1, 8, "Очікується 'ТОДІ', а не 'ДРУКУЙ'"),
             ("(1 + 2", 1, 7, "Очікується ')', а не кінець програми"),
             ("[1, 2", 1, 6, "Очікується ',' або ']', а не кінець програми"),
             ("ЗМІННА 5 = 1", 1, 8, "Очікується ім'я, а не '5'"),
@@ -46,7 +46,7 @@ class RealErrorTest(SyntaxErrorTestCase):
             ("ФУНКЦІЯ ф(а,) -> 1", 1, 13, "Очікується ім'я, а не ')'"),
             ("ФУНКЦІЯ ф() 1", 1, 13, "Очікується '->' або новий рядок, а не '1'"),
             ("1 2", 1, 3, "Очікується новий рядок або ';', а не '2'"),
-            ('ДРУК("а" "\\n")', 1, 10, """Очікується ',' або ')', а не '"\\n"'"""),
+            ('ДРУКУЙ("а" "\\n")', 1, 12, """Очікується ',' або ')', а не '"\\n"'"""),
         )
         for source, line, column, details in cases:
             with self.subTest(source=source):
@@ -69,9 +69,9 @@ class CallTest(unittest.TestCase):
     def test_calls_chain(self):
         source = """
 ФУНКЦІЯ зовнішня()
-    ПОВЕРНУТИ ФУНКЦІЯ(а) -> ФУНКЦІЯ() -> 7
+    ПОВЕРНИ ФУНКЦІЯ(а) -> ФУНКЦІЯ() -> 7
 КІНЕЦЬ
-ДРУК(зовнішня()(1)())
+ДРУКУЙ(зовнішня()(1)())
 """
         output = io.StringIO()
         with redirect_stdout(output):
@@ -82,7 +82,7 @@ class CallTest(unittest.TestCase):
 
 class ContextTest(SyntaxErrorTestCase):
     def test_loop_words_outside_a_loop(self):
-        for word in ("ЗУПИНИТИ", "ПРОДОВЖИТИ"):
+        for word in ("ПЕРЕРВИ", "ДАЛІ"):
             details = f"'{word}' можна писати лише в циклі"
             with self.subTest(word):
                 self.assert_error(f"1\n  {word}", 2, 3, details)
@@ -92,17 +92,17 @@ class ContextTest(SyntaxErrorTestCase):
                 self.assert_error(f"ПОКИ 0 ТОДІ 1\n{word}", 2, 1, details)
 
     def test_return_outside_a_function(self):
-        details = "'ПОВЕРНУТИ' можна писати лише у функції"
-        self.assert_error("ПОВЕРНУТИ 0", 1, 1, details)
-        self.assert_error("ПОКИ 1 ТОДІ\n    ПОВЕРНУТИ\nКІНЕЦЬ", 2, 5, details)
-        self.assert_error("ФУНКЦІЯ ф()\nКІНЕЦЬ\nПОВЕРНУТИ", 3, 1, details)
+        details = "'ПОВЕРНИ' можна писати лише у функції"
+        self.assert_error("ПОВЕРНИ 0", 1, 1, details)
+        self.assert_error("ПОКИ 1 ТОДІ\n    ПОВЕРНИ\nКІНЕЦЬ", 2, 5, details)
+        self.assert_error("ФУНКЦІЯ ф()\nКІНЕЦЬ\nПОВЕРНИ", 3, 1, details)
 
     def test_inside_their_places(self):
         self.assert_parses(
-            "ПОКИ 1 ТОДІ ЗУПИНИТИ",
-            "ДЛЯ і = 0 ДО 2 ТОДІ\n ЯКЩО і ТОДІ ПРОДОВЖИТИ\nКІНЕЦЬ",
-            "ФУНКЦІЯ ф()\n ПОКИ 1 ТОДІ\n  ПОВЕРНУТИ\n КІНЕЦЬ\n ПОВЕРНУТИ 1\nКІНЕЦЬ",
-            "ПОКИ 1 ТОДІ\n ЗМІННА ф = ФУНКЦІЯ() -> 1\n ЗУПИНИТИ\nКІНЕЦЬ",
+            "ПОКИ 1 ТОДІ ПЕРЕРВИ",
+            "ДЛЯ і = 0 ДО 2 ТОДІ\n ЯКЩО і ТОДІ ДАЛІ\nКІНЕЦЬ",
+            "ФУНКЦІЯ ф()\n ПОКИ 1 ТОДІ\n  ПОВЕРНИ\n КІНЕЦЬ\n ПОВЕРНИ 1\nКІНЕЦЬ",
+            "ПОКИ 1 ТОДІ\n ЗМІННА ф = ФУНКЦІЯ() -> 1\n ПЕРЕРВИ\nКІНЕЦЬ",
         )
 
 
@@ -123,15 +123,15 @@ class BlockTest(SyntaxErrorTestCase):
         details = "Блок 'ЯКЩО' не закрито: очікується 'КІНЕЦЬ'"
         for source in (
             "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ",
-            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\n",
-            "ЯКЩО 1 ТОДІ 1 ІНАКШЕ_ЯКЩО 2 ТОДІ\n 2\n",
+            "ЯКЩО 1 ТОДІ\n 1\nА_ЯКЩО 2 ТОДІ 2\n",
+            "ЯКЩО 1 ТОДІ 1 А_ЯКЩО 2 ТОДІ\n 2\n",
             "ЯКЩО 1 ТОДІ 1 ІНАКШЕ\n 2\n",
         ):
             with self.subTest(source=source):
                 self.assert_error(source, 1, 1, details)
 
     def test_a_statement_instead_of_the_end(self):
-        source = "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\n3\nКІНЕЦЬ"
+        source = "ЯКЩО 1 ТОДІ\n 1\nА_ЯКЩО 2 ТОДІ 2\n3\nКІНЕЦЬ"
         self.assert_error(source, 4, 1, "Очікується 'КІНЕЦЬ', а не '3'")
 
     def test_else_inside_a_loop(self):
@@ -154,11 +154,11 @@ class BlockTest(SyntaxErrorTestCase):
         self.assert_parses(
             "",
             "ЯКЩО 1 ТОДІ 1",
-            "ЯКЩО 1 ТОДІ 1 ІНАКШЕ_ЯКЩО 2 ТОДІ 2 ІНАКШЕ 3\n4",
+            "ЯКЩО 1 ТОДІ 1 А_ЯКЩО 2 ТОДІ 2 ІНАКШЕ 3\n4",
             "ЯКЩО 1 ТОДІ; 1; КІНЕЦЬ",
             "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ 2\n3",
-            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\nКІНЕЦЬ",
-            "ЯКЩО 1 ТОДІ\n 1\nІНАКШЕ_ЯКЩО 2 ТОДІ 2\nІНАКШЕ\n 3\nКІНЕЦЬ",
+            "ЯКЩО 1 ТОДІ\n 1\nА_ЯКЩО 2 ТОДІ 2\nКІНЕЦЬ",
+            "ЯКЩО 1 ТОДІ\n 1\nА_ЯКЩО 2 ТОДІ 2\nІНАКШЕ\n 3\nКІНЕЦЬ",
             "ДЛЯ і = 0 ДО 2 ТОДІ і",
             "ПОКИ 0 ТОДІ\nКІНЕЦЬ",
         )
@@ -176,7 +176,7 @@ class InteractiveTest(unittest.TestCase):
             "ФУНКЦІЯ ф()",
             "    ЯКЩО 1 ТОДІ",
             "",
-            '        ПОВЕРНУТИ "ВИХІД"',
+            '        ПОВЕРНИ "ВИХІД"',
             "    КІНЕЦЬ",
             "КІНЕЦЬ",
             "ф()",

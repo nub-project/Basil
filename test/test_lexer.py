@@ -98,16 +98,16 @@ class ContinueTest(unittest.TestCase):
     def test_skips_the_rest_of_both_loops(self):
         source = """
 ДЛЯ і = 0 ДО 3 ТОДІ
-    ЯКЩО і == 1 ТОДІ ПРОДОВЖИТИ
-    ДРУК(і)
+    ЯКЩО і == 1 ТОДІ ДАЛІ
+    ДРУКУЙ(і)
 КІНЕЦЬ
 ЗМІННА х = 0
 ПОКИ х < 3 ТОДІ
     ЗМІННА х = х + 1
     ЯКЩО х == 2 ТОДІ
-        ПРОДОВЖИТИ
+        ДАЛІ
     КІНЕЦЬ
-    ДРУК(х)
+    ДРУКУЙ(х)
 КІНЕЦЬ
 """
         output = io.StringIO()

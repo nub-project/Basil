@@ -1,6 +1,7 @@
 import string
 
 from .errors import ExpectedCharError, IllegalCharError, StringError
+from .words import KEYWORDS
 
 DIGITS = "0123456789"
 UA_LETTERS = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
@@ -18,6 +19,7 @@ TT_PLUS = "PLUS"
 TT_MINUS = "MINUS"
 TT_MUL = "MUL"
 TT_DIV = "DIV"
+TT_MOD = "MOD"
 TT_POW = "POW"
 TT_EQ = "EQ"
 TT_LPAREN = "LPAREN"
@@ -36,27 +38,6 @@ TT_NEWLINE = "NEWLINE"
 TT_COMMENT = "COMMENT"
 TT_EOF = "EOF"
 
-KEYWORDS = [
-    "ЗМІННА",
-    "ТАКОЖ",
-    "АБО",
-    "НЕ",
-    "ЯКЩО",
-    "ІНАКШЕ_ЯКЩО",
-    "ІНАКШЕ",
-    "ДЛЯ",
-    "ДО",
-    "КРОК",
-    "ПОКИ",
-    "ФУНКЦІЯ",
-    "ТОДІ",
-    "КІНЕЦЬ",
-    "ПОВЕРНУТИ",
-    "ПРОДОВЖИТИ",
-    "ЗУПИНИТИ",
-]
-
-
 class Token:
     def __init__(self, type_, value=None, pos_start=None, pos_end=None):
         self.type = type_
@@ -69,9 +50,6 @@ class Token:
 
         if pos_end:
             self.pos_end = pos_end.copy()
-
-    def matches(self, type_, value):
-        return self.type == type_ and self.value == value
 
     def __repr__(self):
         if self.value:
@@ -145,6 +123,9 @@ class Lexer:
                 self.advance()
             elif self.current_char == "/":
                 tokens.append(Token(TT_DIV, pos_start=self.pos))
+                self.advance()
+            elif self.current_char == "%":
+                tokens.append(Token(TT_MOD, pos_start=self.pos))
                 self.advance()
             elif self.current_char == "^":
                 tokens.append(Token(TT_POW, pos_start=self.pos))

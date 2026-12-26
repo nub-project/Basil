@@ -1,3 +1,4 @@
+import os
 import sys
 
 from . import __version__
@@ -14,10 +15,24 @@ HELP = """\
 
 
 def main(args):
-    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdin.reconfigure(encoding="utf-8", errors="replace")
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
 
+    try:
+        code = _dispatch(args)
+        sys.stdout.flush()
+    except KeyboardInterrupt:
+        print("\nbasil: перервано", file=sys.stderr)
+        return 1
+    except OSError:
+        # The reader of the output is gone; the last flush at exit must not fail too.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 1
+    return code
+
+
+def _dispatch(args):
     match args:
         case []:
             # Not at the top: programs do not need it, and it loads readline.

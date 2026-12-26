@@ -1,4 +1,6 @@
+import operator
 import os
+import sys
 
 from .builtin_functions import BuiltInFunction
 from .errors import RTError
@@ -12,6 +14,7 @@ from .lexer import (
     TT_LT,
     TT_LTE,
     TT_MINUS,
+    TT_MOD,
     TT_MUL,
     TT_NE,
     TT_PLUS,
@@ -20,7 +23,9 @@ from .lexer import (
 )
 from .parser import Parser
 from .values import (
+    NOTHING,
     BaseFunction,
+    Boolean,
     Context,
     List,
     Number,
@@ -28,6 +33,28 @@ from .values import (
     String,
     SymbolTable,
 )
+from .words import FUNCTIONS, PI
+
+ORDERINGS = {
+    TT_LT: operator.lt,
+    TT_GT: operator.gt,
+    TT_LTE: operator.le,
+    TT_GTE: operator.ge,
+}
+
+# What Python may raise in the middle of a valid operation.
+LIMITS = {
+    OverflowError: "Число надто велике",
+    MemoryError: "Недостатньо пам'яті",
+    RecursionError: "Надто глибока рекурсія чи вкладеність",
+}
+
+# Nested calls of Basil functions; each takes a few dozen frames of Python.
+MAX_DEPTH = 2000
+sys.setrecursionlimit(100_000)
+
+# Numbers are as long as the program makes them.
+sys.set_int_max_str_digits(0)
 
 
 class Function(BaseFunction):
@@ -40,6 +67,15 @@ class Function(BaseFunction):
     def execute(self, args, interpreter):
         res = RTResult()
         exec_ctx = self.generate_new_context()
+        if exec_ctx.depth > MAX_DEPTH:
+            return res.failure(
+                RTError(
+                    self.pos_start,
+                    self.pos_end,
+                    f"Надто глибока рекурсія: понад {MAX_DEPTH} вкладених викликів",
+                    self.context,
+                )
+            )
 
         res.register(self.check_and_populate_args(self.arg_names, args, exec_ctx))
         if res.should_return():
@@ -52,17 +88,9 @@ class Function(BaseFunction):
         ret_value = (
             (value if self.should_auto_return else None)
             or res.func_return_value
-            or Number.null
+            or NOTHING
         )
         return res.success(ret_value)
-
-    def copy(self):
-        copy = Function(
-            self.name, self.body_node, self.arg_names, self.should_auto_return
-        )
-        copy.set_context(self.context)
-        copy.set_pos(self.pos_start, self.pos_end)
-        return copy
 
     def __repr__(self):
         return f"<функція {self.name}>"
@@ -70,7 +98,8 @@ class Function(BaseFunction):
 
 class Interpreter:
     def __init__(self):
-        self.base_dir = ""
+        self.globals = SymbolTable(builtins)
+        self.imported = set()
 
     def run_file(self, path):
         return self.run_source(path, read_source(path))
@@ -80,21 +109,23 @@ class Interpreter:
         if error:
             return error
 
-        outer_dir, self.base_dir = self.base_dir, os.path.dirname(path)
-        try:
-            return self.run_node(node).error
-        finally:
-            self.base_dir = outer_dir
+        self.imported.add(_file_key(path))
+        return self.run_node(node).error
 
     def run_node(self, node):
         context = Context("<програма>")
-        context.symbol_table = global_symbol_table
+        context.symbol_table = self.globals
         return self.visit(node, context)
 
     def visit(self, node, context):
         method_name = f"visit_{type(node).__name__}"
         method = getattr(self, method_name, self.no_visit_method)
-        return method(node, context)
+        try:
+            return method(node, context)
+        except tuple(LIMITS) as error:
+            return RTResult().failure(
+                RTError(node.pos_start, node.pos_end, LIMITS[type(error)], context)
+            )
 
     def no_visit_method(self, node, context):
         raise Exception(f"Не визначено методу visit_{type(node).__name__}")
@@ -112,6 +143,79 @@ class Interpreter:
             .set_context(context)
             .set_pos(node.pos_start, node.pos_end)
         )
+
+    def visit_ConstantNode(self, node, context):
+        constants = {
+            "ПРАВДА": Boolean(True),
+            "НЕПРАВДА": Boolean(False),
+            "НІЧОГО": NOTHING,
+        }
+        value = constants[node.tok.value].copy()
+        return RTResult().success(
+            value.set_context(context).set_pos(node.pos_start, node.pos_end)
+        )
+
+    def visit_AssertNode(self, node, context):
+        res = RTResult()
+        condition = res.register(self.visit(node.condition_node, context))
+        if res.should_return():
+            return res
+        if condition.is_true():
+            return res.success(NOTHING)
+
+        details = "Перевірка не пройшла"
+        if node.message_node:
+            message = res.register(self.visit(node.message_node, context))
+            if res.should_return():
+                return res
+            details += f": {message}"
+
+        return res.failure(
+            RTError(
+                node.condition_node.pos_start,
+                node.condition_node.pos_end,
+                details,
+                context,
+            )
+        )
+
+    def visit_ImportNode(self, node, context):
+        res = RTResult()
+        fn = node.path_tok.pos_start.fn
+        path = os.path.join(os.path.dirname(fn), node.path_tok.value)
+        key = _file_key(path)
+        if key in self.imported:
+            return res.success(NOTHING)
+
+        try:
+            source = read_source(path)
+        except (OSError, ValueError) as error:
+            reason = (
+                "файл не в кодуванні UTF-8"
+                if isinstance(error, UnicodeError)
+                else "не вдалося відкрити файл"
+            )
+            return res.failure(
+                RTError(
+                    node.path_tok.pos_start,
+                    node.path_tok.pos_end,
+                    f"Не вдалося підключити {path}: {reason}",
+                    context,
+                )
+            )
+
+        program, error = parse(path, source)
+        if error:
+            return res.failure(error)
+
+        # Marked before running, so that a cycle back to this file is skipped.
+        self.imported.add(key)
+        module = Context("<програма>", context, node.pos_start)
+        module.symbol_table = self.globals
+        res.register(self.visit(program, module))
+        if res.error:
+            return res
+        return res.success(NOTHING)
 
     def visit_ListNode(self, node, context):
         res = RTResult()
@@ -144,6 +248,35 @@ class Interpreter:
         value = value.copy().set_pos(node.pos_start, node.pos_end).set_context(context)
         return res.success(value)
 
+    def visit_IndexNode(self, node, context):
+        res = RTResult()
+        target = res.register(self.visit(node.target_node, context))
+        if res.should_return():
+            return res
+
+        index = res.register(self.visit(node.index_node, context))
+        if res.should_return():
+            return res
+
+        items = _items(target)
+        culprit = node.index_node
+        if items is None:
+            culprit = node.target_node
+            details = "Індексувати можна лише список або рядок"
+        elif not (isinstance(index, Number) and isinstance(index.value, int)):
+            details = "Індекс має бути цілим числом"
+        elif not -len(items) <= index.value < len(items):
+            details = f"Індекс за межами: довжина дорівнює {len(items)}"
+        else:
+            value = _item(items[index.value])
+            return res.success(
+                value.set_context(context).set_pos(node.pos_start, node.pos_end)
+            )
+
+        return res.failure(
+            RTError(culprit.pos_start, culprit.pos_end, details, context)
+        )
+
     def visit_VarAssignNode(self, node, context):
         res = RTResult()
         var_name = node.var_name_tok.value
@@ -152,13 +285,39 @@ class Interpreter:
             return res
 
         context.symbol_table.set(var_name, value)
-        return res.success(value)
+        return res.success(NOTHING)
+
+    def visit_ReassignNode(self, node, context):
+        res = RTResult()
+        name_tok = node.var_name_tok
+        value = res.register(self.visit(node.value_node, context))
+        if res.should_return():
+            return res
+
+        if not context.symbol_table.assign(name_tok.value, value):
+            return res.failure(
+                RTError(
+                    name_tok.pos_start,
+                    name_tok.pos_end,
+                    f"'{name_tok.value}' не оголошено: спершу напишіть "
+                    f"'ЗМІННА {name_tok.value} = …'",
+                    context,
+                )
+            )
+        return res.success(NOTHING)
 
     def visit_BinOpNode(self, node, context):
         res = RTResult()
         left = res.register(self.visit(node.left_node, context))
         if res.should_return():
             return res
+
+        if node.op_tok.type == TT_KEYWORD:
+            # АБО is settled by a true left operand, ТА by a false one.
+            if left.is_true() == (node.op_tok.value == "АБО"):
+                return res.success(left)
+            return self.visit(node.right_node, context)
+
         right = res.register(self.visit(node.right_node, context))
         if res.should_return():
             return res
@@ -171,47 +330,41 @@ class Interpreter:
             result, error = left.multed_by(right)
         elif node.op_tok.type == TT_DIV:
             result, error = left.dived_by(right)
+        elif node.op_tok.type == TT_MOD:
+            result, error = left.modded_by(right)
         elif node.op_tok.type == TT_POW:
             result, error = left.powed_by(right)
         elif node.op_tok.type == TT_EE:
-            result, error = left.get_comparison_eq(right)
+            result, error = Boolean(left == right), None
         elif node.op_tok.type == TT_NE:
-            result, error = left.get_comparison_ne(right)
-        elif node.op_tok.type == TT_LT:
-            result, error = left.get_comparison_lt(right)
-        elif node.op_tok.type == TT_GT:
-            result, error = left.get_comparison_gt(right)
-        elif node.op_tok.type == TT_LTE:
-            result, error = left.get_comparison_lte(right)
-        elif node.op_tok.type == TT_GTE:
-            result, error = left.get_comparison_gte(right)
-        elif node.op_tok.matches(TT_KEYWORD, "ТАКОЖ"):
-            result, error = left.anded_by(right)
-        elif node.op_tok.matches(TT_KEYWORD, "АБО"):
-            result, error = left.ored_by(right)
+            result, error = Boolean(left != right), None
+        else:
+            result, error = left.compare(ORDERINGS[node.op_tok.type], right)
 
         if error:
             return res.failure(error)
         else:
-            return res.success(result.set_pos(node.pos_start, node.pos_end))
+            result.set_context(context).set_pos(node.pos_start, node.pos_end)
+            return res.success(result)
 
     def visit_UnaryOpNode(self, node, context):
         res = RTResult()
-        number = res.register(self.visit(node.node, context))
+        value = res.register(self.visit(node.node, context))
         if res.should_return():
             return res
 
-        error = None
-
-        if node.op_tok.type == TT_MINUS:
-            number, error = number.multed_by(Number(-1))
-        elif node.op_tok.matches(TT_KEYWORD, "НЕ"):
-            number, error = number.notted()
-
-        if error:
-            return res.failure(error)
+        if node.op_tok.type == TT_KEYWORD:
+            result = Boolean(not value.is_true())
+        elif isinstance(value, Number):
+            sign = -1 if node.op_tok.type == TT_MINUS else 1
+            result = Number(sign * value.value)
         else:
-            return res.success(number.set_pos(node.pos_start, node.pos_end))
+            return res.failure(
+                RTError(node.pos_start, node.pos_end, "Невірний оператор", context)
+            )
+
+        result.set_context(context).set_pos(node.pos_start, node.pos_end)
+        return res.success(result)
 
     def visit_IfNode(self, node, context):
         res = RTResult()
@@ -227,61 +380,72 @@ class Interpreter:
         if node.else_body:
             return self.run_body(node.else_body, context)
 
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def run_body(self, body, context):
         res = RTResult()
         res.register(self.visit(body, context))
         if res.should_return():
             return res
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_ForNode(self, node, context):
         res = RTResult()
 
-        start_value = res.register(self.visit(node.start_value_node, context))
-        if res.should_return():
-            return res
-
-        end_value = res.register(self.visit(node.end_value_node, context))
-        if res.should_return():
-            return res
-
-        if node.step_value_node:
-            step_value = res.register(self.visit(node.step_value_node, context))
+        bounds = []
+        step_node = node.step_value_node
+        for bound_node in (node.start_value_node, node.end_value_node, step_node):
+            if not bound_node:
+                bounds.append(1)
+                continue
+            bound = res.register(self.visit(bound_node, context))
             if res.should_return():
                 return res
-        else:
-            step_value = Number(1)
 
-        i = start_value.value
+            details = None
+            if not isinstance(bound, Number):
+                details = "Межі та крок циклу мають бути числами"
+            elif bound_node is step_node and bound.value == 0:
+                details = "Крок циклу не може дорівнювати нулю"
+            if details:
+                return res.failure(
+                    RTError(bound_node.pos_start, bound_node.pos_end, details, context)
+                )
+            bounds.append(bound.value)
 
-        if step_value.value >= 0:
+        numbers = _count(*bounds)
+        return self.for_each(node, numbers, context)
 
-            def condition():
-                return i < end_value.value
+    def visit_ForEachNode(self, node, context):
+        res = RTResult()
+        iterable = res.register(self.visit(node.iterable_node, context))
+        if res.should_return():
+            return res
 
-        else:
+        items = _items(iterable)
+        if items is None:
+            return res.failure(
+                RTError(
+                    node.iterable_node.pos_start,
+                    node.iterable_node.pos_end,
+                    "Перебирати можна лише список або рядок",
+                    context,
+                )
+            )
+        return self.for_each(node, map(_item, items), context)
 
-            def condition():
-                return i > end_value.value
+    def for_each(self, node, values, context):
+        res = RTResult()
 
-        while condition():
-            context.symbol_table.set(node.var_name_tok.value, Number(i))
-            i += step_value.value
-
+        for value in values:
+            context.symbol_table.set(node.var_name_tok.value, value)
             res.register(self.visit(node.body_node, context))
-            if (
-                res.should_return()
-                and not res.loop_should_continue
-                and not res.loop_should_break
-            ):
-                return res
-
             if res.loop_should_break:
                 break
+            if res.error or res.func_return_value:
+                return res
 
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_WhileNode(self, node, context):
         res = RTResult()
@@ -305,7 +469,7 @@ class Interpreter:
             if res.loop_should_break:
                 break
 
-        return res.success(Number.null)
+        return res.success(NOTHING)
 
     def visit_FuncDefNode(self, node, context):
         res = RTResult()
@@ -318,6 +482,7 @@ class Interpreter:
             .set_context(context)
             .set_pos(node.pos_start, node.pos_end)
         )
+        func_value.scope = context.symbol_table
 
         if node.var_name_tok:
             context.symbol_table.set(func_name, func_value)
@@ -331,7 +496,11 @@ class Interpreter:
         value_to_call = res.register(self.visit(node.node_to_call, context))
         if res.should_return():
             return res
-        value_to_call = value_to_call.copy().set_pos(node.pos_start, node.pos_end)
+        value_to_call = (
+            value_to_call.copy()
+            .set_pos(node.pos_start, node.pos_end)
+            .set_context(context)
+        )
 
         for arg_node in node.arg_nodes:
             args.append(res.register(self.visit(arg_node, context)))
@@ -356,7 +525,7 @@ class Interpreter:
             if res.should_return():
                 return res
         else:
-            value = Number.null
+            value = NOTHING
 
         return res.success_return(value)
 
@@ -367,25 +536,34 @@ class Interpreter:
         return RTResult().success_break()
 
 
-global_symbol_table = SymbolTable()
-global_symbol_table.set("НІЩО", Number.null)
-global_symbol_table.set("БРЕХНЯ", Number.false)
-global_symbol_table.set("ПРАВДА", Number.true)
-global_symbol_table.set("ПІ", Number.math_PI)
-global_symbol_table.set("ДРУК", BuiltInFunction.print)
-global_symbol_table.set("ДРУК_РЕЗУЛЬТАТУ", BuiltInFunction.print_ret)
-global_symbol_table.set("ВВІД", BuiltInFunction.input)
-global_symbol_table.set("ВВІД_ЧИСЛА", BuiltInFunction.input_int)
-global_symbol_table.set("ЧИ_ЧИСЛО", BuiltInFunction.is_number)
-global_symbol_table.set("ЧИ_РЯДОК", BuiltInFunction.is_string)
-global_symbol_table.set("ЧИ_МАСИВ", BuiltInFunction.is_list)
-global_symbol_table.set("ЧИ_ФУНКЦІЯ", BuiltInFunction.is_function)
-global_symbol_table.set("ДОДАТИ", BuiltInFunction.append)
-global_symbol_table.set("ВИЛУЧИТИ", BuiltInFunction.pop)
-global_symbol_table.set("РОЗШИРИТИ", BuiltInFunction.extend)
-global_symbol_table.set("ДОВЖИНА", BuiltInFunction.len)
-global_symbol_table.set("ЗАПУСК", BuiltInFunction.run)
-global_symbol_table.set("ОТРИМАТИ", BuiltInFunction.get)
+builtins = SymbolTable()
+builtins.set(PI, Number.math_PI)
+for name in FUNCTIONS:
+    builtins.set(name, BuiltInFunction(name))
+
+
+def _count(start, end, step):
+    i = start
+    while i < end if step > 0 else i > end:
+        yield Number(i)
+        i += step
+
+
+def _items(value):
+    if isinstance(value, List):
+        return value.elements
+    if isinstance(value, String):
+        return value.value
+    return None
+
+
+def _item(item):
+    # The characters of a string become strings only when they are read.
+    return String(item) if isinstance(item, str) else item.copy()
+
+
+def _file_key(path):
+    return os.path.normcase(os.path.realpath(path))
 
 
 def read_source(path):

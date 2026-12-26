@@ -17,6 +17,7 @@ from .lexer import (
     TT_LT,
     TT_LTE,
     TT_MINUS,
+    TT_MOD,
     TT_MUL,
     TT_NE,
     TT_NEWLINE,
@@ -27,15 +28,21 @@ from .lexer import (
     TT_STRING,
 )
 from .nodes import (
+    AssertNode,
     BinOpNode,
     BreakNode,
     CallNode,
+    ConstantNode,
     ContinueNode,
+    ForEachNode,
     ForNode,
     FuncDefNode,
     IfNode,
+    ImportNode,
+    IndexNode,
     ListNode,
     NumberNode,
+    ReassignNode,
     ReturnNode,
     StringNode,
     UnaryOpNode,
@@ -45,10 +52,10 @@ from .nodes import (
 )
 
 
-BLOCK_ENDS = ("КІНЕЦЬ", "ІНАКШЕ_ЯКЩО", "ІНАКШЕ")
+BLOCK_ENDS = ("КІНЕЦЬ", "А_ЯКЩО", "ІНАКШЕ")
 STRAY = {
     "КІНЕЦЬ": "'КІНЕЦЬ' без відкритого блоку",
-    "ІНАКШЕ_ЯКЩО": "'ІНАКШЕ_ЯКЩО' без відповідного 'ЯКЩО'",
+    "А_ЯКЩО": "'А_ЯКЩО' без відповідного 'ЯКЩО'",
     "ІНАКШЕ": "'ІНАКШЕ' без відповідного 'ЯКЩО'",
 }
 
@@ -123,46 +130,67 @@ class Parser:
 
     def parse(self):
         try:
-            program = self.statements()
+            program = self.statements(top=True)
             if self.tok.type != TT_EOF:
                 self.fail(STRAY[self.tok.value])
         except _Failure as failure:
             return None, failure.error
+        except RecursionError:
+            tok = self.tok
+            return None, InvalidSyntaxError(
+                tok.pos_start, tok.pos_end, "Надто глибока вкладеність"
+            )
         return program, None
 
-    def statements(self):
+    def statements(self, top=False):
         pos_start = self.tok.pos_start.copy()
         statements = []
         self.skip_newlines()
 
         while self.tok.type != TT_EOF and not self.at(*BLOCK_ENDS):
-            statements.append(self.statement())
+            statements.append(self.statement(top))
             if not self.opens_block() and not self.at(*BLOCK_ENDS):
                 self.unexpected("новий рядок або ';'")
             self.skip_newlines()
 
         return ListNode(statements, pos_start, self.tok.pos_end.copy())
 
-    def statement(self):
+    def statement(self, top=False):
         pos_start = self.tok.pos_start.copy()
 
-        if self.at("ПОВЕРНУТИ"):
+        if self.at("ПІДКЛЮЧИ"):
+            if not top:
+                self.fail("'ПІДКЛЮЧИ' можна писати лише на верхньому рівні")
+            self.advance()
+            path = self.expect(TT_STRING, "шлях у лапках")
+            return ImportNode(path, pos_start)
+
+        if self.at("ПЕРЕКОНАЙСЯ"):
+            self.advance()
+            condition = self.expr()
+            message = None
+            if self.tok.type == TT_COMMA:
+                self.advance()
+                message = self.expr()
+            return AssertNode(condition, message, pos_start)
+
+        if self.at("ПОВЕРНИ"):
             if not self.in_function:
-                self.fail("'ПОВЕРНУТИ' можна писати лише у функції")
+                self.fail("'ПОВЕРНИ' можна писати лише у функції")
             self.advance()
             expr = None
             if not self.opens_block() and not self.at(*BLOCK_ENDS):
                 expr = self.expr()
             return ReturnNode(expr, pos_start, self.tok.pos_start.copy())
 
-        if self.at("ПРОДОВЖИТИ", "ЗУПИНИТИ") and not self.in_loop:
+        if self.at("ДАЛІ", "ПЕРЕРВИ") and not self.in_loop:
             self.fail(f"'{self.tok.value}' можна писати лише в циклі")
 
-        if self.at("ПРОДОВЖИТИ"):
+        if self.at("ДАЛІ"):
             self.advance()
             return ContinueNode(pos_start, self.tok.pos_start.copy())
 
-        if self.at("ЗУПИНИТИ"):
+        if self.at("ПЕРЕРВИ"):
             self.advance()
             return BreakNode(pos_start, self.tok.pos_start.copy())
 
@@ -172,23 +200,33 @@ class Parser:
             return self.for_statement()
         if self.at("ПОКИ"):
             return self.while_statement()
-
-        return self.expr()
-
-    def expr(self):
         if self.at("ЗМІННА"):
             self.advance()
             var_name = self.name()
             self.expect(TT_EQ, "'='")
             return VarAssignNode(var_name, self.expr())
+        # A name is never the last token: at least the end of the program follows.
+        if self.tok.type == TT_IDENTIFIER and self.tokens[self.idx + 1].type == TT_EQ:
+            var_name = self.advance()
+            self.advance()
+            return ReassignNode(var_name, self.expr())
 
-        return self.bin_op(self.comp_expr, ((TT_KEYWORD, "ТАКОЖ"), (TT_KEYWORD, "АБО")))
+        return self.expr()
 
-    def comp_expr(self):
+    def expr(self):
+        return self.bin_op(self.and_expr, ((TT_KEYWORD, "АБО"),))
+
+    def and_expr(self):
+        return self.bin_op(self.not_expr, ((TT_KEYWORD, "ТА"),))
+
+    def not_expr(self):
         if self.at("НЕ"):
             op_tok = self.advance()
-            return UnaryOpNode(op_tok, self.comp_expr())
+            return UnaryOpNode(op_tok, self.not_expr())
 
+        return self.comp_expr()
+
+    def comp_expr(self):
         return self.bin_op(
             self.arith_expr, (TT_EE, TT_NE, TT_LT, TT_GT, TT_LTE, TT_GTE)
         )
@@ -197,7 +235,7 @@ class Parser:
         return self.bin_op(self.term, (TT_PLUS, TT_MINUS))
 
     def term(self):
-        return self.bin_op(self.factor, (TT_MUL, TT_DIV))
+        return self.bin_op(self.factor, (TT_MUL, TT_DIV, TT_MOD))
 
     def factor(self):
         if self.tok.type in (TT_PLUS, TT_MINUS):
@@ -212,10 +250,14 @@ class Parser:
     def call(self):
         node = self.atom()
 
-        while self.tok.type == TT_LPAREN:
-            self.advance()
-            arg_nodes, _ = self.comma_separated(self.expr, TT_RPAREN, ")")
-            node = CallNode(node, arg_nodes)
+        while self.tok.type in (TT_LPAREN, TT_LSQUARE):
+            if self.advance().type == TT_LPAREN:
+                arg_nodes, _ = self.comma_separated(self.expr, TT_RPAREN, ")")
+                node = CallNode(node, arg_nodes)
+            else:
+                index = self.expr()
+                end = self.expect(TT_RSQUARE, "']'")
+                node = IndexNode(node, index, end.pos_end)
 
         return node
 
@@ -235,6 +277,8 @@ class Parser:
             return NumberNode(self.advance())
         if tok.type == TT_STRING:
             return StringNode(self.advance())
+        if self.at("ПРАВДА", "НЕПРАВДА", "НІЧОГО"):
+            return ConstantNode(self.advance())
         if tok.type == TT_IDENTIFIER:
             return VarAccessNode(self.advance())
         if tok.type == TT_LPAREN:
@@ -244,7 +288,7 @@ class Parser:
             return expr
         if tok.type == TT_LSQUARE:
             return self.list_expr()
-        if self.at("ЯКЩО", "ДЛЯ", "ПОКИ"):
+        if self.at("ЗМІННА", "ЯКЩО", "ДЛЯ", "ПОКИ", "ПЕРЕКОНАЙСЯ"):
             self.fail(f"'{tok.value}' є оператором і не має значення")
         if self.at("ФУНКЦІЯ"):
             return self.func_def()
@@ -271,7 +315,7 @@ class Parser:
                 cases.append((condition, self.statement()))
                 if block:
                     self.skip_newlines()
-            if not self.at("ІНАКШЕ_ЯКЩО"):
+            if not self.at("А_ЯКЩО"):
                 break
             self.advance()
 
@@ -302,7 +346,11 @@ class Parser:
     def for_statement(self):
         opener = self.advance()
         var_name = self.name()
-        self.expect(TT_EQ, "'='")
+        if self.at("СЕРЕД"):
+            self.advance()
+            iterable = self.expr()
+            return ForEachNode(var_name, iterable, self.loop_body(opener))
+        self.expect(TT_EQ, "'=' або 'СЕРЕД'")
         start_value = self.expr()
         self.expect_keyword("ДО")
         end_value = self.expr()
