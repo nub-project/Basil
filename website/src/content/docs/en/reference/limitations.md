@@ -1,33 +1,40 @@
 ---
-title: Known limitations
-description: Current quirks and bugs of the interpreter worth knowing about.
+title: Limitations
+description: What Basil does not have.
 ---
 
-These are not rules of the language, but the interpreter's current behaviour. Some of them will probably be fixed, and then they will disappear from this page.
+Basil is small on purpose. The known limits:
 
-## Comments
+- no dictionaries, classes, sets or tuples;
+- no assignment by index (`list[0] = 1`) and no slices;
+- no error handling: any error stops the program;
+- no standard library: no files, network or time;
+- programs receive no command line arguments;
+- no default parameter values and no variable number of arguments;
+- no compound assignments such as `+=`;
+- an expression, call or list cannot continue on the next line;
+- numbers cannot be written as `.5` or `1e3`;
+- strings only in double quotes and on one line, with no value interpolation;
+- strings compare by character codes, not by the Ukrainian alphabet;
+- at most 2000 nested function calls;
+- no PyPI package and no standalone executable without Python;
+- no [VS Code extension](/Basil/en/tools/editors/) for 3.0.
 
-- Put a comment on its own line. A comment after code swallows the line break, and the next line merges with the current one.
-- Do not make a comment the last line of a file: the interpreter hangs.
+Instead of assigning by index, build a new list:
 
-```basil
-# This is correct
-ДРУК(1)
+```basil run
+ЗМІННА old = [1, 2, 3]
+ЗМІННА new = []
+ДЛЯ i = 0 ДО ДОВЖИНА(old) ТОДІ
+    ЯКЩО i == 0 ТОДІ
+        ДОДАЙ(new, 100)
+    ІНАКШЕ
+        ДОДАЙ(new, old[i])
+    КІНЕЦЬ
+КІНЕЦЬ
+ДРУКУЙ(new)
 ```
 
-## ПРОДОВЖИТИ does not work
-
-The word `ПРОДОВЖИТИ` is reserved, but the parser looks for a different word, so using it gives a syntax error. Use `ЗУПИНИТИ` or rewrite the condition.
-
-## Strings
-
-- The `\n` escape does not work: the `\` disappears and `"a\nb"` prints as `anb`. To print several lines, call `ДРУК` several times.
-- A number cannot be added to a string: `"Number: " + 5` is an error.
-
-## Names
-
-Names consist of Latin and Ukrainian letters, digits and `_`. An apostrophe (as in "ім'я") is not allowed.
-
-## Case
-
-Basil is case-sensitive. Keywords, constants and built-in functions are written in uppercase: `ПРАВДА`, not `правда`; `ВВІД_ЧИСЛА`, not `ввід_числа`.
+```text
+100, 2, 3
+```
