@@ -63,8 +63,11 @@
 ## docs: basil 3.0
 
 - [ ] docs: rewrite the readme and the site for 3.0
-  - Do: README, CONTRIBUTING, `website/` обома мовами за структурою `../Udav/website` (встановлення, синтаксис, приклади, слова, команди, тести, форматер, обмеження, перехід з 2.0), `website/basil.tmLanguage.json`. У README лишити подяку `py-myopl-code`: код походить від нього. Перевірити, що favicon і логотип відповідають `assets/`. `test/test_docs.py` перевіряє `--check` для прикладів коду, як у `../Udav/test/test_docs.py`.
-  - Done when: у документації немає старих слів поза сторінкою переходу; сайт збирається (`npm --prefix website run build`).
+  - Do: README, CONTRIBUTING, `website/` і `website/basil.tmLanguage.json`. Читач, людина чи AI, має зрозуміти з сайту все про користування Basil, не заглядаючи в код. Обидві мови (корінь українською, `en/`).
+  - Do: структура й бічна панель як у `../Udav/website` та `../Nickel/website`: `getting-started/` (index, installation, first-program, tutorial, command-line), `language/` (index, values-and-types, operators, strings, control-flow, functions, lists, modules), `tools/` (running, testing, format, errors, editors), `reference/` (keywords, built-ins, grammar, differences з переходом з 2.0, limitations, compatibility). Старі сторінки `start/`, `guide/` прибрати.
+  - Do: перша сторінка `index.mdx` така ж, як у Udav і Nickel: `template: splash`, `hero` з tagline, логотипом і двома кнопками (почати, встановити з releases), приклад коду, його вивід і чотири картки `CardGrid`.
+  - Do: кожне слово, вбудована назва (аргументи, результат, помилки), оператор, команда, параметр і код виходу описані з прикладом; факти брати з поведінки `src/basil/`, а не лише зі SPEC. Розширення VS Code для 3.0 ще немає: `tools/editors` описує `basil lsp` і каже це прямо. У README лишити подяку `py-myopl-code`: код походить від нього. Favicon і логотип відповідають `assets/`. `test/test_docs.py` перевіряє приклади коду, як у `../Udav/test/test_docs.py`.
+  - Done when: усі перелічені сторінки є обома мовами; у документації немає старих слів поза сторінкою переходу; сайт збирається (`npm --prefix website run build`).
   - Check: `python -m unittest test.test_docs`
 
 ## chore: release 3.0.0
