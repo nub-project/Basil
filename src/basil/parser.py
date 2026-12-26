@@ -45,11 +45,13 @@ from .nodes import (
     ReassignNode,
     ReturnNode,
     StringNode,
+    TestNode,
     UnaryOpNode,
     VarAccessNode,
     VarAssignNode,
     WhileNode,
 )
+from .words import TEST
 
 
 BLOCK_ENDS = ("КІНЕЦЬ", "А_ЯКЩО", "ІНАКШЕ")
@@ -80,6 +82,7 @@ class Parser:
         self.depth = 0
         self.in_loop = False
         self.in_function = False
+        self.test_names = set()
 
     @property
     def tok(self):
@@ -168,6 +171,11 @@ class Parser:
             self.advance()
             path = self.expect(TT_STRING, "шлях у лапках")
             return ImportNode(path, pos_start)
+
+        if self.at(TEST):
+            if not top:
+                self.fail("Тест можна оголосити лише на верхньому рівні файлу")
+            return self.test_statement()
 
         if self.at("ПЕРЕКОНАЙСЯ"):
             self.advance()
@@ -335,6 +343,20 @@ class Parser:
         if block:
             self.close(opener)
         return IfNode(cases, else_body)
+
+    def test_statement(self):
+        opener = self.advance()
+        name = self.expect(TT_STRING, "назва тесту в лапках")
+        if name.value in self.test_names:
+            self.fail(f'Тест із назвою "{name.value}" уже є в цьому файлі', name)
+        self.test_names.add(name.value)
+        self.expect_keyword("ТОДІ")
+        if self.opens_block():
+            body = self.statements()
+            self.close(opener)
+        else:
+            body = self.statement()
+        return TestNode(name.value, body, opener.pos_start)
 
     def loop_body(self, opener):
         self.expect_keyword("ТОДІ")

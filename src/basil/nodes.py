@@ -45,6 +45,15 @@ class ImportNode:
         self.pos_end = path_tok.pos_end
 
 
+class TestNode:
+    def __init__(self, name, body_node, pos_start):
+        self.name = name
+        self.body_node = body_node
+
+        self.pos_start = pos_start
+        self.pos_end = body_node.pos_end
+
+
 class ListNode:
     def __init__(self, element_nodes, pos_start, pos_end):
         self.element_nodes = element_nodes

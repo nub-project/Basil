@@ -47,3 +47,7 @@ FUNCTIONS = {
 }
 
 PI = "ПІ"
+
+# A keyword only in test files.
+TEST = "ТЕСТ"
+TEST_SUFFIX = ".test.basil"
