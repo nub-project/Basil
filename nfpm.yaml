@@ -1,0 +1,19 @@
+name: basil
+arch: all
+version: ${VERSION}
+maintainer: Basil maintainers <noreply@github.com>
+description: A small programming language with Ukrainian words
+homepage: https://github.com/nub-project/Basil
+license: MIT
+contents:
+  - src: dist/basil.pyz
+    dst: /usr/bin/basil
+    file_info:
+      mode: 0755
+overrides:
+  deb:
+    depends:
+      - python3 (>= 3.12)
+  rpm:
+    depends:
+      - python3 >= 3.12
