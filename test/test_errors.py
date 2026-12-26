@@ -167,6 +167,35 @@ class EnvironmentTest(ErrorTestCase):
         )
         self.assertIn("рядок 2", stderr)
 
+    def interrupted(self, *args, stdin=""):
+        # A real Ctrl+C cannot be sent to one process on Windows.
+        script = (
+            "import _thread, sys, threading\n"
+            "from basil.cli import main\n"
+            "threading.Timer(1, _thread.interrupt_main).start()\n"
+            "sys.exit(main(sys.argv[1:]))"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", script, *args],
+            cwd=ROOT / "src",
+            input=stdin,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=30,
+        )
+        self.assertNotIn("Traceback (most recent call last)", result.stderr)
+        self.assertIn("ерервано", result.stderr)
+        return result
+
+    def test_ctrl_c_stops_a_program(self):
+        self.path.write_text("ПОКИ ПРАВДА ТОДІ 1", encoding="utf-8")
+        self.assertEqual(self.interrupted(self.path).returncode, 1)
+
+    def test_ctrl_c_keeps_the_interactive_session(self):
+        result = self.interrupted(stdin="ПОКИ ПРАВДА ТОДІ 1\n7\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("7", result.stdout)
+
     def test_input_that_is_not_utf_8(self):
         self.path.write_text("ДРУКУЙ(ДОВЖИНА(ЗАПИТАЙ()))", encoding="utf-8")
         result = subprocess.run(

@@ -22,6 +22,9 @@ def main(args):
     try:
         code = _dispatch(args)
         sys.stdout.flush()
+    except KeyboardInterrupt:
+        print("\nbasil: перервано", file=sys.stderr)
+        return 1
     except OSError:
         # The reader of the output is gone; the last flush at exit must not fail too.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())

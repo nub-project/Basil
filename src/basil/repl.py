@@ -27,8 +27,8 @@ def repl():
     interpreter = Interpreter()
     lines = []
     unclosed = None
-    try:
-        while True:
+    while True:
+        try:
             line = input(CONTINUATION if lines else PROMPT)
             match None if lines else line.strip():
                 case "ВИХІД":
@@ -50,10 +50,14 @@ def repl():
                         print(error.as_string(), file=sys.stderr)
                     else:
                         _execute(interpreter, program)
-    except EOFError:
-        if unclosed:
-            print(unclosed.as_string(), file=sys.stderr)
-        print()
+        except KeyboardInterrupt:
+            lines, unclosed = [], None
+            print("\nПерервано", file=sys.stderr)
+        except EOFError:
+            if unclosed:
+                print(unclosed.as_string(), file=sys.stderr)
+            print()
+            return
 
 
 def _execute(interpreter, program):
