@@ -21,6 +21,7 @@ from .lexer import (
     TT_POW,
     Lexer,
 )
+from .nodes import BinOpNode
 from .parser import Parser
 from .values import (
     NOTHING,
@@ -33,7 +34,7 @@ from .values import (
     String,
     SymbolTable,
 )
-from .words import FUNCTIONS, PI
+from .words import FUNCTIONS, PI, TEST_SUFFIX
 
 ORDERINGS = {
     TT_LT: operator.lt,
@@ -100,6 +101,7 @@ class Interpreter:
     def __init__(self):
         self.globals = SymbolTable(builtins)
         self.imported = set()
+        self.testing = False
 
     def run_file(self, path):
         return self.run_source(path, read_source(path))
@@ -113,9 +115,24 @@ class Interpreter:
         return self.run_node(node).error
 
     def run_node(self, node):
+        return self.visit(node, self.program_context())
+
+    def run_test(self, path, program, test):
+        """Run the file and then one of its tests; return the error, if any."""
+        self.testing = True
+        self.imported.add(_file_key(path))
+        context = self.program_context()
+        result = self.visit(program, context)
+        if not result.error:
+            scope = Context(f'тест "{test.name}"', context, test.pos_start)
+            scope.symbol_table = SymbolTable(self.globals)
+            result = self.visit(test.body_node, scope)
+        return result.error
+
+    def program_context(self):
         context = Context("<програма>")
         context.symbol_table = self.globals
-        return self.visit(node, context)
+        return context
 
     def visit(self, node, context):
         method_name = f"visit_{type(node).__name__}"
@@ -155,12 +172,33 @@ class Interpreter:
             value.set_context(context).set_pos(node.pos_start, node.pos_end)
         )
 
+    def visit_TestNode(self, node, context):
+        # Only run_test runs the body.
+        return RTResult().success(NOTHING)
+
     def visit_AssertNode(self, node, context):
         res = RTResult()
-        condition = res.register(self.visit(node.condition_node, context))
-        if res.should_return():
-            return res
-        if condition.is_true():
+        condition_node = node.condition_node
+        # A failed test tells both sides of ==, each evaluated once.
+        compared = (
+            self.testing
+            and isinstance(condition_node, BinOpNode)
+            and condition_node.op_tok.type == TT_EE
+        )
+        if compared:
+            left = res.register(self.visit(condition_node.left_node, context))
+            if res.should_return():
+                return res
+            right = res.register(self.visit(condition_node.right_node, context))
+            if res.should_return():
+                return res
+            passed = left == right
+        else:
+            condition = res.register(self.visit(condition_node, context))
+            if res.should_return():
+                return res
+            passed = condition.is_true()
+        if passed:
             return res.success(NOTHING)
 
         details = "Перевірка не пройшла"
@@ -169,6 +207,9 @@ class Interpreter:
             if res.should_return():
                 return res
             details += f": {message}"
+        if compared:
+            values = f"ліворуч {left!r}, праворуч {right!r}"
+            details += f" ({values})" if node.message_node else f": {values}"
 
         return res.failure(
             RTError(
@@ -183,6 +224,16 @@ class Interpreter:
         res = RTResult()
         fn = node.path_tok.pos_start.fn
         path = os.path.join(os.path.dirname(fn), node.path_tok.value)
+        if path.endswith(TEST_SUFFIX):
+            return res.failure(
+                RTError(
+                    node.path_tok.pos_start,
+                    node.path_tok.pos_end,
+                    f"Тестовий файл не можна підключати: {path}",
+                    context,
+                )
+            )
+
         key = _file_key(path)
         if key in self.imported:
             return res.success(NOTHING)

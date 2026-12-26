@@ -1,7 +1,7 @@
 import string
 
 from .errors import ExpectedCharError, IllegalCharError, StringError
-from .words import KEYWORDS
+from .words import KEYWORDS, TEST, TEST_SUFFIX
 
 DIGITS = "0123456789"
 UA_LETTERS = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ"
@@ -42,6 +42,7 @@ class Token:
     def __init__(self, type_, value=None, pos_start=None, pos_end=None):
         self.type = type_
         self.value = value
+        self.depth = 0  # of the enclosing blocks, set by the parser
 
         if pos_start:
             self.pos_start = pos_start.copy()
@@ -217,7 +218,10 @@ class Lexer:
             id_str += self.current_char
             self.advance()
 
-        tok_type = TT_KEYWORD if id_str in KEYWORDS else TT_IDENTIFIER
+        keyword = id_str in KEYWORDS or (
+            id_str == TEST and self.fn.endswith(TEST_SUFFIX)
+        )
+        tok_type = TT_KEYWORD if keyword else TT_IDENTIFIER
         return Token(tok_type, id_str, pos_start, self.pos)
 
     def make_minus_or_arrow(self):

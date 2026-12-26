@@ -45,11 +45,13 @@ from .nodes import (
     ReassignNode,
     ReturnNode,
     StringNode,
+    TestNode,
     UnaryOpNode,
     VarAccessNode,
     VarAssignNode,
     WhileNode,
 )
+from .words import TEST
 
 
 BLOCK_ENDS = ("КІНЕЦЬ", "А_ЯКЩО", "ІНАКШЕ")
@@ -77,8 +79,10 @@ class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
         self.idx = 0
+        self.depth = 0
         self.in_loop = False
         self.in_function = False
+        self.test_names = set()
 
     @property
     def tok(self):
@@ -86,6 +90,7 @@ class Parser:
 
     def advance(self):
         tok = self.tok
+        tok.depth = self.depth
         if tok.type != TT_EOF:
             self.idx += 1
         return tok
@@ -145,6 +150,7 @@ class Parser:
     def statements(self, top=False):
         pos_start = self.tok.pos_start.copy()
         statements = []
+        self.depth += not top
         self.skip_newlines()
 
         while self.tok.type != TT_EOF and not self.at(*BLOCK_ENDS):
@@ -153,6 +159,7 @@ class Parser:
                 self.unexpected("новий рядок або ';'")
             self.skip_newlines()
 
+        self.depth -= not top
         return ListNode(statements, pos_start, self.tok.pos_end.copy())
 
     def statement(self, top=False):
@@ -164,6 +171,11 @@ class Parser:
             self.advance()
             path = self.expect(TT_STRING, "шлях у лапках")
             return ImportNode(path, pos_start)
+
+        if self.at(TEST):
+            if not top:
+                self.fail("Тест можна оголосити лише на верхньому рівні файлу")
+            return self.test_statement()
 
         if self.at("ПЕРЕКОНАЙСЯ"):
             self.advance()
@@ -332,6 +344,20 @@ class Parser:
             self.close(opener)
         return IfNode(cases, else_body)
 
+    def test_statement(self):
+        opener = self.advance()
+        name = self.expect(TT_STRING, "назва тесту в лапках")
+        if name.value in self.test_names:
+            self.fail(f'Тест із назвою "{name.value}" уже є в цьому файлі', name)
+        self.test_names.add(name.value)
+        self.expect_keyword("ТОДІ")
+        if self.opens_block():
+            body = self.statements()
+            self.close(opener)
+        else:
+            body = self.statement()
+        return TestNode(name.value, body, self.span(opener))
+
     def loop_body(self, opener):
         self.expect_keyword("ТОДІ")
         outer, self.in_loop = self.in_loop, True
@@ -375,7 +401,9 @@ class Parser:
 
         if self.tok.type == TT_ARROW:
             self.advance()
-            return FuncDefNode(var_name_tok, arg_name_toks, self.expr(), True)
+            body = self.expr()
+            span = self.span(opener)
+            return FuncDefNode(var_name_tok, arg_name_toks, body, True, span)
 
         if not self.opens_block():
             self.unexpected("'->' або новий рядок")
@@ -384,7 +412,12 @@ class Parser:
         body = self.statements()
         self.close(opener)
         self.in_loop, self.in_function = outer
-        return FuncDefNode(var_name_tok, arg_name_toks, body, False)
+        span = self.span(opener)
+        return FuncDefNode(var_name_tok, arg_name_toks, body, False, span)
+
+    def span(self, opener):
+        """The first and the last token of what the opening word starts."""
+        return opener, self.tokens[self.idx - 1]
 
     def bin_op(self, func_a, ops, func_b=None):
         left = func_a()

@@ -45,6 +45,16 @@ class ImportNode:
         self.pos_end = path_tok.pos_end
 
 
+class TestNode:
+    def __init__(self, name, body_node, span):
+        self.name = name
+        self.body_node = body_node
+        self.span = span
+
+        self.pos_start = span[0].pos_start
+        self.pos_end = body_node.pos_end
+
+
 class ListNode:
     def __init__(self, element_nodes, pos_start, pos_end):
         self.element_nodes = element_nodes
@@ -156,7 +166,10 @@ class WhileNode:
 
 
 class FuncDefNode:
-    def __init__(self, var_name_tok, arg_name_toks, body_node, should_auto_return):
+    def __init__(
+        self, var_name_tok, arg_name_toks, body_node, should_auto_return, span
+    ):
+        self.span = span
         self.var_name_tok = var_name_tok
         self.arg_name_toks = arg_name_toks
         self.body_node = body_node
