@@ -2,13 +2,13 @@
   "name": "basil",
   "scopeName": "source.basil",
   "patterns": [
-    { "name": "comment.line.number-sign.basil", "match": "#.*$" },
-    { "name": "string.quoted.double.basil", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.basil", "match": "\\\\." }] },
-    { "name": "constant.numeric.basil", "match": "(?<![\\p{L}\\p{N}_])\\d+(\\.\\d+)?" },
-    { "name": "keyword.control.basil", "match": "(?<![\\p{L}\\p{N}_])(ЗМІННА|ТАКОЖ|АБО|НЕ|ЯКЩО|ІНАКШЕ_ЯКЩО|ІНАКШЕ|ДЛЯ|ДО|КРОК|ПОКИ|ФУНКЦІЯ|ТОДІ|КІНЕЦЬ|ПОВЕРНУТИ|ПРОДОВЖИТИ|ЗУПИНИТИ)(?![\\p{L}\\p{N}_])" },
-    { "name": "constant.language.basil", "match": "(?<![\\p{L}\\p{N}_])(НІЩО|БРЕХНЯ|ПРАВДА|ПІ)(?![\\p{L}\\p{N}_])" },
-    { "name": "support.function.builtin.basil", "match": "(?<![\\p{L}\\p{N}_])(ДРУК_РЕЗУЛЬТАТУ|ДРУК|ВВІД_ЧИСЛА|ВВІД|ЧИ_ЧИСЛО|ЧИ_РЯДОК|ЧИ_МАСИВ|ЧИ_ФУНКЦІЯ|ДОДАТИ|ВИЛУЧИТИ|РОЗШИРИТИ|ДОВЖИНА|ЗАПУСК|ОТРИМАТИ)(?![\\p{L}\\p{N}_])" },
-    { "name": "entity.name.function.basil", "match": "(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*(?=\\()" },
-    { "name": "keyword.operator.basil", "match": "->|==|!=|<=|>=|[-+*/^<>=]" }
+    {"name": "comment.line.number-sign.basil", "match": "#.*$"},
+    {"name": "string.quoted.double.basil", "begin": "\"", "end": "\"", "patterns": [{"name": "constant.character.escape.basil", "match": "\\\\."}]},
+    {"name": "constant.numeric.basil", "match": "(?<![\\p{L}\\p{N}_])\\d+(\\.\\d*)?"},
+    {"name": "keyword.control.basil", "match": "(?<![\\p{L}\\p{N}_])(ЗМІННА|ЯКЩО|А_ЯКЩО|ІНАКШЕ|ТОДІ|КІНЕЦЬ|ДЛЯ|ДО|КРОК|СЕРЕД|ПОКИ|ПЕРЕРВИ|ДАЛІ|ФУНКЦІЯ|ПОВЕРНИ|ТА|АБО|НЕ|ПІДКЛЮЧИ|ПЕРЕКОНАЙСЯ|ТЕСТ(?=\\s*\"))(?![\\p{L}\\p{N}_])"},
+    {"name": "constant.language.basil", "match": "(?<![\\p{L}\\p{N}_])(ПРАВДА|НЕПРАВДА|НІЧОГО|ПІ)(?![\\p{L}\\p{N}_])"},
+    {"name": "support.function.builtin.basil", "match": "(?<![\\p{L}\\p{N}_])(ДРУКУЙ|ЗАПИТАЙ|ЦІЛЕ|ДІЙСНЕ|РЯДОК|ДОВЖИНА|ДОДАЙ|ВИЛУЧИ|РОЗШИР|ЧИ_ЧИСЛО|ЧИ_РЯДОК|ЧИ_СПИСОК|ЧИ_ФУНКЦІЯ|ВИПАДКОВЕ)(?![\\p{L}\\p{N}_])"},
+    {"name": "entity.name.function.basil", "match": "(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*(?=\\()"},
+    {"name": "keyword.operator.basil", "match": "->|==|!=|<=|>=|[-+*/%^<>=]"}
   ]
 }

@@ -31,6 +31,25 @@ There are several ways you can contribute to **Basil**:
 - Provide constructive feedback to help maintain the quality of **Basil**.
 - Be respectful and collaborative in discussions.
 
+## Development
+
+You need Python 3.12 or newer; there are no third-party dependencies.
+
+```bash
+python tools/basil.py test/run/hello_world.basil   # run Basil from the repository
+python -m unittest discover -t . -s test           # all tests
+```
+
+The site lives in `website/` (Node.js 22):
+
+```bash
+npm --prefix website ci
+npm --prefix website run dev
+npm --prefix website run build
+```
+
+Code follows PEP 8. Error messages and command output are in Ukrainian. The word table of the language is fixed: do not add or rename words. A change in behaviour updates the site in both languages; `test/test_docs.py` runs the examples of the pages and compares their output.
+
 ## Guidelines
 
 - Make sure all tests pass before submitting a pull request.

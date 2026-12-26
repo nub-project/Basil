@@ -1,39 +1,49 @@
 ---
 title: Basil
-description: A simple open source programming language written in Python.
+description: A small programming language with Ukrainian words, for beginners.
 template: splash
 hero:
-  tagline: A simple language for going back to basics — no frameworks, no libraries, only conditions, loops and functions.
+  tagline: A small language with Ukrainian words for your first steps in programming. Variables, conditions, loops, functions and lists, and nothing extra.
   image:
     file: ../../../assets/logo.svg
   actions:
     - text: Get started
-      link: start/install/
+      link: /Basil/en/getting-started/
       icon: right-arrow
-    - text: Syntax
-      link: guide/syntax/
+    - text: Install
+      link: https://github.com/nub-project/Basil/releases
+      icon: external
       variant: minimal
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-```basil
-ФУНКЦІЯ Привіт(Назва) -> ДРУК("Привіт, " + Назва + "!")
+```basil run
+ФУНКЦІЯ greet(name)
+    ДРУКУЙ("Hello, " + name + "!")
+КІНЕЦЬ
 
-Привіт("Світ")
+ДЛЯ name СЕРЕД ["Olia", "Ihor"] ТОДІ
+    greet(name)
+КІНЕЦЬ
+```
+
+```text
+Hello, Olia!
+Hello, Ihor!
 ```
 
 <CardGrid>
-  <Card title="Few constructs" icon="pencil">
-    Variables, conditions, loops, functions and arrays. Everything you need to learn programming.
+  <Card title="Ukrainian words" icon="pencil">
+    `ЯКЩО` (if), `ПОКИ` (while), `ФУНКЦІЯ` (function): a program reads like plain Ukrainian.
   </Card>
-  <Card title="Ukrainian keywords" icon="document">
-    `ЗМІННА`, `ЯКЩО`, `ПОКИ`, `ФУНКЦІЯ`: the code reads like plain text.
+  <Card title="Only the basics" icon="open-book">
+    No frameworks, libraries or classes. You can read the whole language in an evening.
   </Card>
-  <Card title="Interpreter in Python" icon="setting">
-    Run it from source or build a single executable with PyInstaller.
+  <Card title="Errors that point" icon="approve-check">
+    Messages in Ukrainian with the line number and a mark under the place.
   </Card>
-  <Card title="Open source" icon="github">
-    Built on the educational project py-myopl-code. Issues and pull requests are welcome.
+  <Card title="Tools included" icon="setting">
+    An interactive mode, tests, a formatter and a language server for your editor.
   </Card>
 </CardGrid>
