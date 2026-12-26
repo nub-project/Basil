@@ -42,6 +42,7 @@ class Token:
     def __init__(self, type_, value=None, pos_start=None, pos_end=None):
         self.type = type_
         self.value = value
+        self.depth = 0  # of the enclosing blocks, set by the parser
 
         if pos_start:
             self.pos_start = pos_start.copy()

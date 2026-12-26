@@ -77,6 +77,7 @@ class Parser:
     def __init__(self, tokens):
         self.tokens = tokens
         self.idx = 0
+        self.depth = 0
         self.in_loop = False
         self.in_function = False
 
@@ -86,6 +87,7 @@ class Parser:
 
     def advance(self):
         tok = self.tok
+        tok.depth = self.depth
         if tok.type != TT_EOF:
             self.idx += 1
         return tok
@@ -145,6 +147,7 @@ class Parser:
     def statements(self, top=False):
         pos_start = self.tok.pos_start.copy()
         statements = []
+        self.depth += not top
         self.skip_newlines()
 
         while self.tok.type != TT_EOF and not self.at(*BLOCK_ENDS):
@@ -153,6 +156,7 @@ class Parser:
                 self.unexpected("новий рядок або ';'")
             self.skip_newlines()
 
+        self.depth -= not top
         return ListNode(statements, pos_start, self.tok.pos_end.copy())
 
     def statement(self, top=False):
